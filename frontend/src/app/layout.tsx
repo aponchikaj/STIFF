@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Archivo, Archivo_Black } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
 import { Providers } from "@/components/providers";
 import { SiteChrome } from "@/components/site-chrome";
 import {
@@ -116,7 +115,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Providers>
           <SiteChrome>{children}</SiteChrome>
         </Providers>
-        <Analytics />
       </body>
     </html>
   );
