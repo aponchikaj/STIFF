@@ -7,7 +7,6 @@ import {
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { LeaderLockService } from '../common/redis/leader-lock.service';
 import { returnedRows, rowsAffected } from '../common/utils/returned-rows';
 import { User } from '../users/user.entity';
 import { VoteResolverService } from './ai/vote-resolver.service';
@@ -75,7 +74,6 @@ export class VotingService {
     private readonly enrolmentsService: EnrolmentsService,
     private readonly resolver: VoteResolverService,
     private readonly verdicts: VerdictsService,
-    private readonly leaderLock: LeaderLockService,
   ) {}
 
   /** What is open for a vote right now, oldest window first. */
@@ -273,9 +271,7 @@ export class VotingService {
   @Cron('*/5 * * * *')
   async sweepVotes(): Promise<void> {
     try {
-      await this.leaderLock.withLock('gameVotes', 4 * 60_000, () =>
-        this.resolveDue(),
-      );
+      await this.resolveDue();
     } catch (err) {
       this.logger.error(
         'gameVotes failed',

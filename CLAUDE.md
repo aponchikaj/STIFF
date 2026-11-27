@@ -5,11 +5,17 @@ always `cd` into the right one before running npm commands.
 
 ## Structure
 
-- `frontend/` — Next.js 16 (App Router, `src/` dir, `@/*` alias) + TypeScript + Tailwind CSS v4
-- `backend/` — NestJS 11 + TypeORM + PostgreSQL
-- `admin/` — the shop's admin panel, same stack as `frontend/` (`admin` branch only)
-- `staff/` — the staff workspace, same stack (`staff` branch only)
-- `game-admin/` — the game's admin panel, same stack (`game-admin` branch only)
+- `frontend/` — the shop. Next.js 16 (App Router, `src/` dir, `@/*` alias) + TypeScript + Tailwind CSS v4
+- `backend/` — NestJS 11 + TypeORM + PostgreSQL. One API for the shop and the game
+- `game/` — the game's player app, same stack (`game` branch only)
+- `presentation/` — the sponsor journal, a static export on Cloudflare (journal.stiff.ge)
+
+There is no admin panel, no staff workspace and no game admin panel any more
+(removed 2026-11-27; the code is kept in the tags `archive/admin`,
+`archive/staff` and `archive/game-admin`). Admins are ordinary shop accounts
+with `role=admin`, and the admin endpoints under `@Roles('admin')` still exist —
+including `/api/game/admin/*`, which is due to be reworked before the game
+launches.
 
 ## Commands
 
@@ -19,31 +25,6 @@ always `cd` into the right one before running npm commands.
 - `npm run build` — production build
 - `npm run lint` — ESLint
 
-### Admin panel (`admin/`, on the `admin` branch)
-
-- `npm run dev` — dev server on http://localhost:3002
-- `npm run build` / `npm run lint` / `npm run typecheck`
-
-Signs in at `/login` against `/api/admin/auth/login` — its own session, not the
-shop's. Admins are ordinary shop users with `role=admin`; nobody registers
-here.
-
-### Game admin panel (`game-admin/`, on the `game-admin` branch)
-
-- `npm run dev` — dev server on http://localhost:3004
-- `npm run build` / `npm run lint` / `npm run typecheck`
-
-Runs the game and nothing else — seasons, the review queue, players, the
-board, the task pool, the coin shop, reports. Signs in at `/login` against the
-**same** `/api/admin/auth/login` the shop's panel uses: an admin is one
-account, and that endpoint is the only thing that mints an admin-audience
-token. Cookies are per-origin, so the two panels hold separate sessions.
-
-It is on **stiff.co** while the API is on **stiff.ge** — different registrable
-domains, so every call is cross-site. In production `/api` is rewritten
-first-party through `next.config.ts`; in development it depends on
-`corsOrigins()` naming `http://localhost:3004`. See `game-admin/README.md`.
-
 ### Backend (`backend/`)
 
 - `npm run start:dev` — watch-mode dev server on http://localhost:4000
@@ -51,72 +32,67 @@ first-party through `next.config.ts`; in development it depends on
 - `npm run test` — Jest unit tests
 - `npm run test:e2e` — e2e tests
 - `npm run lint` — ESLint (flat config)
+- `fly deploy` — deploy the API to Fly.io (`backend/fly.toml`)
 
-## Branches — four products, one repo
+### Game (`game/`, on the `game` branch)
 
-There are four deployed sites and one shared NestJS backend, and the branches
-exist to keep them apart. **Which branch a change belongs on is decided by
-which site it is for, not by how big it is.**
+- `npm run dev` — dev server on http://localhost:3003 (the port `corsOrigins()` expects)
+- `npm run cf:deploy` — build and deploy the Cloudflare Worker `stiff-game`
+
+## Hosting
+
+| Site | Served by | Branch |
+|---|---|---|
+| stiff.ge, www.stiff.ge | Vercel project `stiff` | `main` |
+| game.stiff.ge | Cloudflare Worker `stiff-game` | `game` |
+| stage.stiff.ge, pre-prod.stiff.ge | Vercel project `stiff` (Basic auth) | `stage`, `pre-prod` |
+| API | Fly.io app `stiff-backend` (`stiff-backend.fly.dev`) | deployed by hand from `backend/` |
+
+When the game launches, stiff.ge moves to the `game` branch's Worker.
+
+The API runs as **exactly one Fly machine**. There is no Redis: rate limits
+are counted in process memory and every `@Cron` job runs on every process
+that boots, so a second machine would double every limit and run every job
+twice. Scaling out needs a shared store (Redis, or Postgres advisory locks for
+the jobs) first.
+
+## Branches
 
 | Branch | Carries | Deploys to |
 |---|---|---|
 | `main` | `frontend/` + `backend/` | stiff.ge (production shop) |
-| `stage`, `pre-prod` | same as `main` | stage.stiff.ge, pre-prod.stiff.ge (behind the Basic-auth gate) |
-| `staff` | everything in `main` **plus** `staff/` | staff.stiff.ge |
-| `admin` | everything in `main` **plus** `admin/` | admin.stiff.ge |
-| `game-admin` | everything in `main` **plus** `game-admin/` | admin.stiff.co (the game's panel) |
+| `stage`, `pre-prod` | same as `main` | stage.stiff.ge, pre-prod.stiff.ge |
+| `game` | everything in `main` **plus** `game/` | game.stiff.ge |
 | `coming-soon` | the original holding page | historical — do not build on it |
 
-`staff`, `admin` and `game-admin` are **supersets** of `main`, not siblings of
-it. They all need the same backend the shop does, because one Nest app serves
-them: `/api/*` is the shop, `/api/staff/*` is the workspace, `/api/admin/*` is
-the panels' session and audit trail, `/api/game/*` is the game. That is why
-`backend/src/staff/`, `backend/src/admin/` and `backend/src/game/` live on
-every branch while `staff/`, `admin/` and `game-admin/` — the three extra
-Next.js apps — live only on their own.
-
-The admin panel is the odd one: its *work* is not in `backend/src/admin/`. The
-panel edits products, orders and gallery through the shop's own controllers
-under `@Roles('admin')`, so there is one implementation of "update an order"
-rather than two that drift. `backend/src/admin/` holds only what the separate
-origin needs — sign-in, the IP allowlist, the audit trail.
+`game` is a **superset** of `main`, not a sibling of it. One Nest app serves
+both: `/api/*` is the shop and `/api/game/*` is the game, so
+`backend/src/game/` lives on every branch while the `game/` Next.js app lives
+only on its own.
 
 ### Where to put a change
 
-- **Shop work** — anything in `frontend/`, or in `backend/` outside
-  `src/staff/`: products, cart, orders, promotions, returns, gallery, collab.
+- **Shop work** — anything in `frontend/`, or in `backend/`: products, cart,
+  orders, promotions, returns, gallery, collab.
   → commit on **`main`** (or `stage` / `pre-prod` when the user names those).
-- **Staff workspace work** — anything in `staff/`, or in `backend/src/staff/`:
-  chat, tasks, notes, people, roles.
-  → commit on **`staff`**.
-- **Admin panel work** — anything in `admin/`: the tabs, the panel's chrome,
-  its sign-in screen.
-  → commit on **`admin`**.
-  But a change to what a tab *does* to a product or an order is shop work in
-  `backend/`, and belongs on **`main`**.
-- **Game panel work** — anything in `game-admin/`: its screens, its chrome,
-  its API client.
-  → commit on **`game-admin`**.
-  The same caveat applies twice over: what a screen *does* — a verdict, a
-  score correction, the cheat rules — is `backend/src/game/`, and belongs on
-  **`main`**.
-Never author shop work on `staff`, `admin` or `game-admin`. It will reach that
-subdomain and never reach stiff.ge, and moving it later means rewriting
-history.
+- **Game front-end work** — anything in `game/`.
+  → commit on **`game`**.
+  What a screen *does* — a verdict, a score correction, the cheat rules — is
+  `backend/src/game/`, and belongs on **`main`**.
 
-### Keeping the superset branches current
+Never author shop or backend work on `game`. It would reach game.stiff.ge and
+never reach stiff.ge, and moving it later means rewriting history.
 
-They take shop work by merging, never by having it authored there:
+### Keeping `game` current
+
+It takes shop and backend work by merging, never by having it authored there:
 
 ```bash
-git checkout staff      && git merge main
-git checkout admin      && git merge main
-git checkout game-admin && git merge main
+git checkout game && git merge main
 ```
 
-Do this whenever `main` moves, so no subdomain is running a months-old
-backend. The reverse direction never happens — none of them is merged into
-`main`, or an extra app would land on stiff.ge.
+The reverse direction never happens — `game` is not merged into `main`, or
+the game app would land on the shop branch.
 
 ### Promotion
 
@@ -127,13 +103,13 @@ main" means push directly to `main`.
 To move the shop forward everywhere:
 
 ```bash
-git checkout main && git push origin main
+git checkout main     && git push origin main
 git checkout stage    && git merge main && git push origin stage
 git checkout pre-prod && git merge main && git push origin pre-prod
-git checkout staff      && git merge main && git push origin staff
-git checkout admin      && git merge main && git push origin admin
-git checkout game-admin && git merge main && git push origin game-admin
+git checkout game     && git merge main && git push origin game
 ```
+
+The API is not deployed by a push: run `fly deploy` from `backend/`.
 
 ### Migrations are shared
 
@@ -146,6 +122,10 @@ merged anywhere is live everywhere. Two consequences:
 - Migration timestamps must keep increasing across branches. Check
   `backend/src/migrations/` on `main` before choosing one, not just the branch
   you are on.
+
+The `staff_*`, `admin_refresh_tokens` and `admin_audit_logs` tables are still
+in the database on purpose; no code reads them. Dropping them is a separate,
+later migration.
 
 ### Pushing workflows
 
@@ -179,22 +159,17 @@ update workflow"* — the fix is on the token, not the branch.
 - Frontend calls the API via `NEXT_PUBLIC_API_URL` from `frontend/.env.local`
   (default `http://localhost:4000/api`). Don't hardcode backend URLs.
 - CORS on the backend allows only the known origins — `FRONTEND_URL`,
-  `STAFF_FRONTEND_URL`, `ADMIN_FRONTEND_URL` and the stiff.ge subdomains
-  (`corsOrigins()` in `backend/src/configure-app.ts`).
-- **Three sessions, one backend, and they are not interchangeable.** Shop
-  tokens carry no audience; staff tokens carry `stiff-staff`; admin tokens
-  carry `stiff-admin`. `JwtAuthGuard` rejects a staff or admin token presented
-  as a shop session even when the signing secret is shared.
-  An admin-audience token reaches a route only if it is `@Roles('admin')`, is
-  marked `@AdminAllowed()`, or is a `@Public()` **read**. That last restriction
-  is not cosmetic: `@Public()` here means "personalises when a user is present",
-  and `CartController` carries it at the class level, so allowing writes let an
-  admin session empty its owner's cart. Adding `@AdminAllowed()` to a route
-  widens what a stolen admin token can do — the rules are pinned by
-  `backend/src/common/guards/jwt-auth.guard.spec.ts`, so start there.
-- Every state-changing request by an admin is written to `admin_audit_logs`
-  with credential-shaped keys stripped. There is no endpoint that edits or
-  deletes an entry, and there should not be.
+  `GAME_FRONTEND_URL` and the hardcoded stiff.ge / stiff.co hosts
+  (`corsOrigins()` in `backend/src/configure-app.ts`, pinned by its spec).
+- **One session type.** Shop tokens carry no audience, and `JwtAuthGuard`
+  rejects any token that does (tokens left over from the removed staff and
+  admin panels carried `stiff-staff` / `stiff-admin`). An admin is a shop
+  account with `role=admin`; `RolesGuard` reads the role from the database
+  user, never from the token. Pinned by
+  `backend/src/common/guards/jwt-auth.guard.spec.ts`.
+- Admin writes are **not audited** since the panel and its
+  `admin_audit_logs` interceptor were removed. Bring an audit trail back with
+  the next admin UI.
 
 ## Skills
 

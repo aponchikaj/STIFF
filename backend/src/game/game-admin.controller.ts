@@ -52,11 +52,10 @@ import { VotingService } from './voting.service';
 /**
  * `/api/game/admin/*` — running a season.
  *
- * `@Roles('admin')` at the class level, which is also what lets an
- * admin.stiff.ge session reach these at all: the shop's guard admits an admin
- * token only to routes that are `@Roles('admin')`, explicitly `@AdminAllowed()`,
- * or a `@Public()` read. Nothing here is public and nothing here is read-only
- * convenience, so the role is the whole gate.
+ * `@Roles('admin')` at the class level: an ordinary shop account with
+ * `role = 'admin'` reaches these. Nothing here is public and nothing here is
+ * read-only convenience, so the role is the whole gate. The panel that used
+ * these was removed; they stay until the game's admin flow is redesigned.
  *
  * These live beside the game's own controllers rather than in `src/admin/`,
  * matching how the panel already edits products and orders — one

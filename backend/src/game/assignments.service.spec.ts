@@ -13,7 +13,6 @@ import {
 } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
-import { LeaderLockService } from '../common/redis/leader-lock.service';
 import { User } from '../users/user.entity';
 import { AssignmentsService } from './assignments.service';
 import { ClansService } from './clans.service';
@@ -104,7 +103,6 @@ describe('AssignmentsService', () => {
     isMember: jest.Mock;
     memberEnrolmentIds: jest.Mock;
   };
-  let leaderLock: { withLock: jest.Mock };
 
   beforeEach(async () => {
     getOne = jest.fn().mockResolvedValue(null);
@@ -153,11 +151,6 @@ describe('AssignmentsService', () => {
       isMember: jest.fn().mockResolvedValue(false),
       memberEnrolmentIds: jest.fn().mockResolvedValue(['e1', 'e2']),
     };
-    leaderLock = {
-      withLock: jest.fn((_name: string, _ttl: number, job: () => unknown) =>
-        job(),
-      ),
-    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -169,7 +162,6 @@ describe('AssignmentsService', () => {
         { provide: DisciplineService, useValue: discipline },
         { provide: EconomyService, useValue: economy },
         { provide: ClansService, useValue: clans },
-        { provide: LeaderLockService, useValue: leaderLock },
       ],
     }).compile();
 
@@ -920,14 +912,9 @@ describe('AssignmentsService', () => {
       expect(economy.move).not.toHaveBeenCalled();
     });
 
-    it('runs the sweep on one instance', async () => {
+    it('runs the sweep', async () => {
       repo.query.mockResolvedValue([]);
       await service.sweepClocks();
-      expect(leaderLock.withLock).toHaveBeenCalledWith(
-        'gameTaskClock',
-        expect.any(Number),
-        expect.any(Function),
-      );
       expect(repo.query).toHaveBeenCalledTimes(1);
     });
 
