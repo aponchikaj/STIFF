@@ -16,19 +16,11 @@ Next app and must not ship to stiff.ge. Like `staff`, `admin` and
 ## Running it
 
 ```bash
-cd ../backend && REDIS_URL= npm run start:dev    # :4000
-npm run dev                                      # :3003
+cd ../backend && npm run start:dev    # :4000
+npm run dev                          # :3003
 ```
 
-Both parts matter.
-
-**`REDIS_URL=`.** `backend/.env` points at a Render-internal Redis host that
-does not resolve off Render. With it set, the throttler storage never
-resolves and **every request hangs forever** — Nest starts, maps its routes,
-logs "successfully started", and then answers nothing. It does not look like
-a Redis problem; it looks like the API is dead.
-
-**Port 3003.** The backend's `corsOrigins()` reserves it as
+**Port 3003 matters.** The backend's `corsOrigins()` reserves it as
 `GAME_FRONTEND_URL`. Any other port means every call is a CORS failure that
 also looks like the API being down.
 
@@ -44,9 +36,9 @@ component.
 - **Sessions are the shop's.** No separate game account. `POST /game/register`
   asks for less and runs the 16+ gate but mints an ordinary shop token.
   Reuse `authApi`; do not invent a second refresh path.
-- **`/game/admin/*` is out of scope here.** Those are `@Roles('admin')` and
-  belong to the panel on admin.stiff.co. An admin token is rejected by the
-  guard this client speaks to, so such a call could only ever fail.
+- **`/game/admin/*` is out of scope here.** Those are `@Roles('admin')`; the
+  panel that used them was removed and they are due to be reworked before
+  launch.
 - **Reading works signed out.** `likedByMe` is `null`, not `false`, for an
   anonymous reader. Render it as *unknown* — false is a claim about someone
   who does not exist.

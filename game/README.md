@@ -21,15 +21,9 @@ npm run lint
 Two processes. The API first:
 
 ```bash
-cd ../backend && REDIS_URL= npm run start:dev    # :4000
-cd ../game    && npm run dev                     # :3003
+cd ../backend && npm run start:dev    # :4000
+cd ../game    && npm run dev          # :3003
 ```
-
-`REDIS_URL=` is not optional locally. `backend/.env` points at a
-Render-internal Redis host that does not resolve off Render, and with it set
-the throttler storage never resolves, so **every request hangs forever** —
-the server starts, maps its routes, logs "successfully started", and then
-answers nothing. Blanking it for the local run is the fix.
 
 Port 3003 is not arbitrary either: it is what the backend's `corsOrigins()`
 already reserves as `GAME_FRONTEND_URL`. Run this app anywhere else and
@@ -81,9 +75,8 @@ cache behaviour that endpoint actually needs.
 | `notifications.ts` | `notifications.controller.ts` | 4 |
 
 `/game/admin/*` is deliberately absent. Those routes are `@Roles('admin')`,
-they belong to the game-admin panel on admin.stiff.co, and an admin-audience
-token is rejected by the shop guard this client speaks to — a call from here
-could only ever fail.
+the panel that used them was removed, and they are due to be reworked before
+launch.
 
 ### Three things to know before writing a screen
 
@@ -182,7 +175,7 @@ covers the JS-driven kind that CSS cannot reach.
 
 ## Which branch this belongs on
 
-Per the root `CLAUDE.md`: a fourth Next app is not shop work and must not
-ship to stiff.ge. `game/` belongs on the **`game`** branch, which is a
-superset of `main` the way `staff`, `admin` and `game-admin` are — it takes
-shop work by `git merge main`, never by having it authored there.
+Per the root `CLAUDE.md`: the game app is not shop work and must not ship to
+the shop. `game/` belongs on the **`game`** branch, which is a superset of
+`main` — it takes shop work by `git merge main`, never by having it authored
+there. It is served at game.stiff.ge, and moves to stiff.ge at launch.

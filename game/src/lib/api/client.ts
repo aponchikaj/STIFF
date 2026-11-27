@@ -10,9 +10,8 @@
  * signed in, and the symptom would be a silent logout mid-task with a clock
  * running.
  *
- * Shop tokens carry **no audience**. That matters: `JwtAuthGuard` rejects a
- * staff or admin token presented here even though the signing secret is
- * shared, so an admin cannot drive a player's session from the panel.
+ * Shop tokens carry **no audience**, and `JwtAuthGuard` rejects any token
+ * that does, so only a shop session ever speaks for a player.
  */
 
 const API_URL =

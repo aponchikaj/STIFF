@@ -19,10 +19,9 @@
  *   users.controller.ts       → profileApi       (the `me` half)
  *   notifications...ts        → notificationsApi (4)
  *
- * The `/game/admin/*` controllers are deliberately absent. They belong to
- * the game-admin panel on admin.stiff.co, they are `@Roles('admin')`, and an
- * admin-audience token is rejected by the shop guard this client speaks to —
- * so a call to one from here could only ever fail.
+ * The `/game/admin/*` controllers are deliberately absent. They are
+ * `@Roles('admin')`, the panel that used them was removed, and they are due
+ * to be reworked before launch.
  */
 
 export * from "./client";
