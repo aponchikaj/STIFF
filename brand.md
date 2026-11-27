@@ -33,11 +33,11 @@ No accent colors. Ever. Emphasis comes from scale, weight, and spacing.
 
 ## The panels are a second system
 
-`admin.stiff.ge` and `admin.stiff.co` do **not** follow the rules above, and
-that is deliberate. The brand governs stiff.ge, where a visitor spends two
+The admin panels were removed in November 2026. These rules are kept for the
+next one: a panel does **not** follow the rules above, and that is deliberate. The brand governs stiff.ge, where a visitor spends two
 minutes and the job is to look like nobody else. A panel is a tool somebody
 stares at for an hour settling hand-ins, and three of the storefront's rules
-actively hurt there. Tokens live in each panel's `src/app/globals.css`, and
+actively hurt there. Tokens belong in the panel's `src/app/globals.css`, and
 the primitives in `src/components/ui.tsx`.
 
 | | Storefront | Panels |
