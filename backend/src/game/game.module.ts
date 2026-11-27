@@ -65,9 +65,9 @@ import { WarsService } from './wars.service';
 /**
  * The game's own slice of the API, under `/api/game/*`.
  *
- * Ships on every branch the way `src/staff/` and `src/admin/` do — the extra
- * Next app lives only on `game`, but one Nest app serves all of them, so the
- * module has to be here wherever the backend is deployed.
+ * Ships on every branch — the game's Next app lives only on `game`, but one
+ * Nest app serves the shop and the game, so the module has to be here
+ * wherever the backend is deployed.
  *
  * The rules that move a player to watcher — the cheat detector, the nightly
  * sweeps, the task clock — live here too (`DisciplineService`,

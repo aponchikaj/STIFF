@@ -8,7 +8,6 @@ import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { LeaderLockService } from '../common/redis/leader-lock.service';
 import { returnedRows } from '../common/utils/returned-rows';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
@@ -57,8 +56,7 @@ export interface SweepReport {
  * reviewer. `RETURNING` is how the caller learns what actually moved.
  *
  * **The sweeps run nightly, Tbilisi time.** Every `@Cron` fires on every
- * instance, so each is wrapped in the leader lock the shop's jobs already
- * use; without Redis it simply runs, which is right for one process.
+ * instance, which is why the API runs as exactly one (see `fly.toml`).
  */
 @Injectable()
 export class DisciplineService {
@@ -70,7 +68,6 @@ export class DisciplineService {
     private readonly dataSource: DataSource,
     private readonly seasonsService: SeasonsService,
     private readonly notifications: NotificationsService,
-    private readonly leaderLock: LeaderLockService,
     private readonly config: ConfigService,
   ) {}
 
@@ -597,7 +594,7 @@ export class DisciplineService {
     job: () => Promise<SweepReport>,
   ): Promise<void> {
     try {
-      await this.leaderLock.withLock(name, 10 * 60_000, job);
+      await job();
     } catch (err) {
       this.logger.error(
         `${name} failed`,

@@ -11,7 +11,6 @@ import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
-import { LeaderLockService } from '../common/redis/leader-lock.service';
 import { returnedRows } from '../common/utils/returned-rows';
 import { NotificationsService } from '../notifications/notifications.service';
 import { User } from '../users/user.entity';
@@ -136,7 +135,6 @@ export class WarsService {
     private readonly enrolments: EnrolmentsService,
     private readonly economy: EconomyService,
     private readonly notifications: NotificationsService,
-    private readonly leaderLock: LeaderLockService,
     private readonly config: ConfigService,
   ) {}
 
@@ -588,15 +586,13 @@ export class WarsService {
   }
 
   /**
-   * Every minute. The lock is held for under a minute so a slow run never
-   * overlaps the next one on another instance, and a failure is logged
-   * rather than thrown: one war that will not settle must not stop the
-   * clock for every other.
+   * Every minute. A failure is logged rather than thrown: one war that will
+   * not settle must not stop the clock for every other.
    */
   @Cron('* * * * *')
   async scheduledTick(): Promise<void> {
     try {
-      await this.leaderLock.withLock('gameWars', 55_000, () => this.tick());
+      await this.tick();
     } catch (err) {
       this.logger.error(
         'Clan war tick failed',

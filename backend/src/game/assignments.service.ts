@@ -8,7 +8,6 @@ import {
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { LeaderLockService } from '../common/redis/leader-lock.service';
 import { returnedRows } from '../common/utils/returned-rows';
 import { User } from '../users/user.entity';
 import { ClansService } from './clans.service';
@@ -93,7 +92,6 @@ export class AssignmentsService {
     private readonly discipline: DisciplineService,
     private readonly economy: EconomyService,
     private readonly clans: ClansService,
-    private readonly leaderLock: LeaderLockService,
   ) {}
 
   /**
@@ -458,12 +456,10 @@ export class AssignmentsService {
   @Cron('* * * * *')
   async sweepClocks(): Promise<void> {
     try {
-      await this.leaderLock.withLock('gameTaskClock', 55_000, async () => {
-        // A season opens itself at `startsAt`, so opal 001 unlocks on the
-        // minute with nobody at the panel. Same lock, same minute.
-        await this.seasonsService.startDue();
-        await this.expireOverdue();
-      });
+      // A season opens itself at `startsAt`, so opal 001 unlocks on the
+      // minute with nobody at the panel.
+      await this.seasonsService.startDue();
+      await this.expireOverdue();
     } catch (err) {
       this.logger.error(
         'gameTaskClock failed',

@@ -3,8 +3,7 @@
 #
 # Exactly one machine, always running. The scheduled jobs (votes, wars,
 # assignments, discipline, abandoned-cart emails) fire on every process that
-# boots, and without Redis nothing elects a leader — see
-# src/common/redis/leader-lock.service.ts. Two machines would run every job
+# boots and nothing elects a leader, so two machines would run every job
 # twice; a machine stopped for idleness would run none.
 
 app = "stiff-backend"
