@@ -25,6 +25,7 @@ import {
   ListTemplatesQueryDto,
   ReinstateDto,
   ReviewQueueQueryDto,
+  ScheduleSeasonDto,
   ScoreLedgerQueryDto,
   SetSeasonStatusDto,
   SettleAttemptDto,
@@ -38,17 +39,23 @@ import { User } from '../users/user.entity';
 import { CHARTER_HASH } from './ai/charter';
 import { DisciplineService } from './discipline.service';
 import { EconomyService } from './economy.service';
+import {
+  CreateOpalPackDto,
+  ListOpalOrdersQueryDto,
+  ListOpalPacksQueryDto,
+  UpdateOpalPackDto,
+} from './dto/opals.dto';
+import { OpalsService } from './opals.service';
 import { ShopService } from './shop.service';
 import { VotingService } from './voting.service';
 
 /**
  * `/api/game/admin/*` — running a season.
  *
- * `@Roles('admin')` at the class level, which is also what lets an
- * admin.stiff.ge session reach these at all: the shop's guard admits an admin
- * token only to routes that are `@Roles('admin')`, explicitly `@AdminAllowed()`,
- * or a `@Public()` read. Nothing here is public and nothing here is read-only
- * convenience, so the role is the whole gate.
+ * `@Roles('admin')` at the class level: an ordinary shop account with
+ * `role = 'admin'` reaches these. Nothing here is public and nothing here is
+ * read-only convenience, so the role is the whole gate. The panel that used
+ * these was removed; they stay until the game's admin flow is redesigned.
  *
  * These live beside the game's own controllers rather than in `src/admin/`,
  * matching how the panel already edits products and orders — one
@@ -66,6 +73,7 @@ export class GameAdminController {
     private readonly economy: EconomyService,
     private readonly shop: ShopService,
     private readonly voting: VotingService,
+    private readonly opals: OpalsService,
   ) {}
 
   @Get('seasons')
@@ -76,6 +84,18 @@ export class GameAdminController {
   @Post('seasons')
   createSeason(@Body() dto: CreateSeasonDto) {
     return this.gameAdminService.createSeason(dto);
+  }
+
+  /** When opal 001 unlocks. The end follows: three opals of 24 hours. */
+  @Patch('seasons/:id/schedule')
+  scheduleSeason(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ScheduleSeasonDto,
+  ) {
+    return this.gameAdminService.scheduleSeason(
+      id,
+      dto.startsAt ? new Date(dto.startsAt) : null,
+    );
   }
 
   @Patch('seasons/:id/status')
@@ -248,6 +268,38 @@ export class GameAdminController {
     @Body() dto: SetPurchaseStatusDto,
   ) {
     return this.shop.setPurchaseStatus(id, dto.status, dto.note);
+  }
+
+  // --------------------------------------------------------------- opals --
+
+  /**
+   * The opal price list. Packs are created as drafts and published by
+   * setting `status: 'live'`; `archived` takes one off sale without losing
+   * the orders that point at it. Edits never touch past orders — those
+   * snapshot the name, opals and price they were bought at.
+   */
+  @Get('opals/packs')
+  async opalPacks(@Query() query: ListOpalPacksQueryDto) {
+    return { packs: await this.opals.listAllPacks(query) };
+  }
+
+  @Post('opals/packs')
+  createOpalPack(@Body() dto: CreateOpalPackDto, @CurrentUser() admin: User) {
+    return this.opals.createPack(dto, admin);
+  }
+
+  @Patch('opals/packs/:id')
+  updateOpalPack(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateOpalPackDto,
+  ) {
+    return this.opals.updatePack(id, dto);
+  }
+
+  /** Who bought what, newest first. `testMode` rows moved no money. */
+  @Get('opals/orders')
+  async opalOrders(@Query() query: ListOpalOrdersQueryDto) {
+    return { orders: await this.opals.orders(query) };
   }
 
   // --------------------------------------------------------------- tasks --

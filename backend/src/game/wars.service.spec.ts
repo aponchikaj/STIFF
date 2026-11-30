@@ -1,3 +1,11 @@
+// Wars are archived in production (`CLAN_WARS_ARCHIVED`). This suite tests
+// what wars *do*, so it runs with them open; `wars.archived.spec.ts` pins
+// what the archive refuses.
+jest.mock('./rules', () => ({
+  ...jest.requireActual<typeof import('./rules')>('./rules'),
+  CLAN_WARS_ARCHIVED: false,
+}));
+
 import {
   BadRequestException,
   ConflictException,
@@ -7,7 +15,6 @@ import { ConfigService } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { LeaderLockService } from '../common/redis/leader-lock.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { User } from '../users/user.entity';
 import { EconomyService } from './economy.service';
@@ -177,7 +184,6 @@ describe('WarsService', () => {
         { provide: EnrolmentsService, useValue: enrolments },
         { provide: EconomyService, useValue: economy },
         { provide: NotificationsService, useValue: { notify: jest.fn() } },
-        { provide: LeaderLockService, useValue: { withLock: jest.fn() } },
         { provide: ConfigService, useValue: config },
       ],
     }).compile();

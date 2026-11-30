@@ -59,11 +59,10 @@ export function cookieBase(config: ConfigService) {
  * in.
  *
  * What this costs: the shop session is then presented to *every* stiff.ge
- * subdomain, so compromising any one of them exposes it. Two things keep the
- * blast radius honest — admin and staff use different cookie *names* and
- * `JwtAuthGuard` prefers theirs, so neither of those sessions is affected;
- * and the refresh cookie stays scoped to `/api/auth`, so the widened cookie
- * that travels everywhere is the 15-minute access token, not the 30-day one.
+ * subdomain, so compromising any one of them exposes it. What keeps the
+ * blast radius honest is that the refresh cookie stays scoped to `/api/auth`,
+ * so the widened cookie that travels everywhere is the 15-minute access
+ * token, not the 30-day one.
  *
  * Left unset in local development on purpose: apps on localhost already
  * share cookies across ports, and a `.localhost` domain attribute is not

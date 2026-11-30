@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { LeaderLockService } from '../common/redis/leader-lock.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DisciplineService } from './discipline.service';
 import { GameEnrolment } from './entities/game-enrolment.entity';
@@ -41,7 +40,6 @@ describe('DisciplineService', () => {
   let manager: { query: jest.Mock; findOne: jest.Mock };
   let seasons: { current: jest.Mock };
   let notifications: { notify: jest.Mock };
-  let leaderLock: { withLock: jest.Mock };
   let config: { get: jest.Mock };
 
   beforeEach(async () => {
@@ -55,11 +53,6 @@ describe('DisciplineService', () => {
     };
     seasons = { current: jest.fn().mockResolvedValue(season()) };
     notifications = { notify: jest.fn().mockResolvedValue(undefined) };
-    leaderLock = {
-      withLock: jest.fn(
-        (_name: string, _ttl: number, job: () => Promise<unknown>) => job(),
-      ),
-    };
     config = { get: jest.fn().mockReturnValue(undefined) };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -76,7 +69,6 @@ describe('DisciplineService', () => {
         },
         { provide: SeasonsService, useValue: seasons },
         { provide: NotificationsService, useValue: notifications },
-        { provide: LeaderLockService, useValue: leaderLock },
         { provide: ConfigService, useValue: config },
       ],
     }).compile();
@@ -671,23 +663,7 @@ describe('DisciplineService', () => {
   });
 
   describe('the nightly crons', () => {
-    it('take the leader lock under their own names', async () => {
-      seasons.current.mockResolvedValue(null);
-      await service.nightlyDailyMinimum();
-      await service.nightlyZeroBalance();
-      expect(leaderLock.withLock).toHaveBeenCalledWith(
-        'gameDailyMinimum',
-        expect.any(Number),
-        expect.any(Function),
-      );
-      expect(leaderLock.withLock).toHaveBeenCalledWith(
-        'gameZeroBalance',
-        expect.any(Number),
-        expect.any(Function),
-      );
-    });
-
-    it('run the sweep inside the lock', async () => {
+    it('run the sweep', async () => {
       seasons.current.mockResolvedValue(null);
       const spy = jest.spyOn(service, 'sweepZeroBalance');
       await service.nightlyZeroBalance();

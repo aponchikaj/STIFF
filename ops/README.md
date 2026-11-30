@@ -2,8 +2,6 @@
 
 ## CI lives at `.github/workflows/ci.yml`
 
-This note records why the pipeline spent a while parked in `ops/` instead.
-
 Pushing anything under `.github/workflows/` requires a token carrying the
 **`workflow`** scope. Without it the push fails with:
 
@@ -12,17 +10,15 @@ refusing to allow a Personal Access Token to create or update workflow
 `.github/workflows/ci.yml` without `workflow` scope
 ```
 
-That rejects the **entire push**, including every unrelated commit — which is
-why the file lives here instead of blocking the branch.
+That rejects the **entire push**, including every unrelated commit.
 
 ### What it runs
 
 | Job | On |
 |---|---|
-| Backend — lint, typecheck, unit tests | every branch |
-| Migrations — apply, revert, re-apply against a throwaway Postgres | every branch |
-| Frontend — lint, typecheck, build | every branch |
-| Staff — lint, typecheck, build | only branches that carry `staff/` |
+| Backend — lint, typecheck, unit tests | `main`, `stage`, `pre-prod`, `game`, PRs |
+| Migrations — apply, revert, re-apply against a throwaway Postgres | same |
+| Frontend — lint, typecheck, build | same |
 
 The migrations job is the important one: it proves a migration applies to an
 empty schema and rolls back cleanly *before* it can reach the shared Supabase
@@ -41,74 +37,39 @@ printf "protocol=https\nhost=github.com\n\n" | git credential-osxkeychain erase
 The next push then prompts for username and token. Give it one with
 **`workflow`** ticked (classic) or **Workflows: Read and write** (fine-grained).
 
-## Which Vercel project serves which host
+## Which host serves which app
 
-Four hosts, four separate Vercel projects, one repo. What decides which app a
-host serves is the project's **Root Directory** and **Production Branch** —
-both dashboard settings. Neither can be set from a file in the repo:
-`vercel.json` is read *inside* the root directory, so it cannot be the thing
-that chooses one.
+DNS for stiff.ge is on Cloudflare.
 
-| Host | Vercel project | Root Directory | Production branch | Serves |
-|---|---|---|---|---|
-| `www.stiff.ge` (`stiff.ge` 308s to it) | `stiff` | `frontend` | `coming-soon` | the holding page |
-| `staff.stiff.ge` | `stiff-staff` | `staff` | `staff` | the staff workspace |
-| `admin.stiff.ge` | `stiff-admin` | `admin` | `admin` | the admin panel |
-| — (API, not Vercel) | — | `backend` on Render | — | see `render.yaml` |
+| Host | Served by | Branch |
+|---|---|---|
+| `www.stiff.ge` (`stiff.ge` redirects to it) | Vercel project `stiff`, Root Directory `frontend` | `main` |
+| `game.stiff.ge` | Cloudflare Worker `stiff-game` (custom domain) | `game`, deployed with `npm run cf:deploy` from `game/` |
+| `stage.stiff.ge`, `pre-prod.stiff.ge` | Vercel project `stiff` (Basic auth) | `stage`, `pre-prod` |
+| `journal.stiff.ge` | Cloudflare Worker `stiff-journal` | `presentation/`, deployed by hand |
+| API (`stiff-backend.fly.dev`) | Fly.io app `stiff-backend` | `fly deploy` from `backend/` |
 
-Production branch is **not** under Settings → Git any more. It moved to
-**Settings → Environments → Production → Branch Tracking**.
+On Vercel the production branch is under **Settings → Environments →
+Production → Branch Tracking**, not Settings → Git.
 
-`admin/vercel.json` pins the panel to its own branch with an `ignoreCommand`,
-so a push to `main` or `staff` does not redeploy it. That only takes effect
-once Root Directory is `admin`.
+A Cloudflare Worker custom domain wins over a DNS record for the same host.
+So if `stiff.ge` serves the game instead of the shop, check the Worker's
+custom domains (Workers & Pages → `stiff-game` → Settings → Domains & Routes)
+before you look at Vercel.
 
-### Symptom: a subdomain serves the shop instead of its own app
-
-As of 2026-08-28 `admin.stiff.ge` returned the storefront — `/clothing` and
-`/gallery` answered 200, `/audit` and `/products` 404'd, and `/sitemap.xml`
-named a `stiff-*.vercel.app` deployment. All of that says the host was attached
-to the **shop** project, whose Root Directory is `frontend`, rather than to a
-project rooted at `admin`.
-
-The branch was not the problem: `admin` is a superset of `main`, so a project
-rooted at `frontend` builds a perfectly good storefront from it. That is why
-the failure looks like "the site works, but it is the wrong site".
-
-To fix, in the Vercel dashboard:
-
-1. Open the project that owns the `admin.stiff.ge` domain
-   (Settings → Domains shows which one).
-2. If it is the shop project, remove the domain there — a domain lives on one
-   project at a time.
-3. On the project rooted at `admin` (create it from this repo if it does not
-   exist: Root Directory `admin`, and Branch Tracking `admin` under
-   Settings → Environments → Production), add `admin.stiff.ge` under
-   Settings → Domains.
-4. Set its env vars the panel expects — `BACKEND_URL` and
-   `NEXT_PUBLIC_API_URL=/api`, so the session cookie stays first-party.
-5. Redeploy. `/audit` answering 200 is the check that it took; `/clothing`
-   should now 404.
-
-Verify any of these hosts from the outside rather than by eye — the title alone
-distinguishes them:
+Verify from the outside rather than by eye:
 
 ```bash
-for h in www admin staff; do curl -sS -m 20 "https://$h.stiff.ge" | sed -n 's/.*<title>\(.*\)<\/title>.*/'"$h"': \1/p'; done
+for h in www game stage; do curl -sSI -m 20 "https://$h.stiff.ge" | grep -iE '^(server|x-vercel-id):' | sed "s/^/$h: /"; done
 ```
 
-### Root Directory and branch have to agree
+`server: Vercel` means the shop; `server: cloudflare` with no `x-vercel-id`
+means the Worker.
 
-`admin/` exists only on the `admin` branch. So a project rooted at `admin`
-cannot build `main`, and a production build from the wrong branch dies early
-with:
+## Removed (2026-11-27)
 
-```
-NOW_SANDBOX_WORKER_ROOTDIR_NOT_EXIST
-The specified Root Directory "admin" does not exist.
-```
-
-That error means the root directory is right and the branch is wrong — set
-Branch Tracking to `admin`. `admin/vercel.json`'s `ignoreCommand` cannot rescue
-this: it lives inside `admin/`, so on a branch without that folder Vercel fails
-before it can read it. The same reasoning applies to `staff/` and `stiff-staff`.
+The admin panel (`admin.stiff.ge`), staff workspace (`staff.stiff.ge`) and game
+admin panel (`admin.stiff.co`) are gone, along with their branches. Their code
+is in the tags `archive/admin`, `archive/staff` and `archive/game-admin`. The
+Vercel projects `stiff-admin` and `stiff-staff` and the old Render service were
+paused rather than deleted.

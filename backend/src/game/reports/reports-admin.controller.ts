@@ -23,11 +23,9 @@ import { ReportsService } from './reports.service';
 /**
  * `/api/game/admin/reports/*` — the queue.
  *
- * `@Roles('admin')` at the class level, like `GameAdminController`, which is
- * what lets an admin.stiff.ge session reach these. Every route here changes
- * something or reads what only the panel should, so the role is the whole
- * gate. Every state change lands in `admin_audit_logs` through the
- * interceptor the panel already has.
+ * `@Roles('admin')` at the class level, like `GameAdminController`. Every
+ * route here changes something or reads what only an admin should, so the
+ * role is the whole gate.
  */
 @Controller('game/admin/reports')
 @Roles('admin')

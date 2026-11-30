@@ -56,6 +56,7 @@ function queryBuilder() {
   const qb: Record<string, jest.Mock> = {};
   for (const m of [
     'innerJoin',
+    'leftJoinAndSelect',
     'addSelect',
     'select',
     'where',
@@ -161,6 +162,42 @@ describe('FeedService', () => {
       });
     });
 
+    it('carries the task it is proof of, as the sentences the watchers judge', async () => {
+      attemptQb.getMany.mockResolvedValue([
+        attempt({
+          taskTemplate: {
+            title: 'Compliment a plant',
+            brief: 'Give a houseplant three sincere compliments on camera.',
+            mode: 'solo',
+            proof: 'video',
+            rewardNerve: 10,
+            rewardCoins: 2,
+            criteria: [
+              { id: 'c1', assert: 'Three compliments are spoken' },
+              { id: 'c2', label: 'A plant is in frame' },
+              { id: 'c3', assert: '   ' },
+            ],
+          } as GameAttempt['taskTemplate'],
+        }),
+      ]);
+      const { items } = await service.list(null);
+      expect(items[0].task).toEqual({
+        title: 'Compliment a plant',
+        brief: 'Give a houseplant three sincere compliments on camera.',
+        mode: 'solo',
+        proof: 'video',
+        rewardNerve: 10,
+        rewardCoins: 2,
+        criteria: ['Three compliments are spoken', 'A plant is in frame'],
+      });
+    });
+
+    it('says null, not a blank task, when there is no task', async () => {
+      attemptQb.getMany.mockResolvedValue([attempt({ taskTemplate: null })]);
+      const { items } = await service.list(null);
+      expect(items[0].task).toBeNull();
+    });
+
     /**
      * `false` would be a claim about someone who does not exist. Null says
      * "nobody is signed in", which is what the button needs to know.
@@ -223,6 +260,22 @@ describe('FeedService', () => {
     it('clamps a limit nobody should be asking for', async () => {
       await service.list(null, { limit: 9999 });
       expect(attemptQb.take).toHaveBeenCalledWith(MAX_FEED_PAGE_SIZE + 1);
+    });
+
+    it("can be narrowed to one player's posts, whatever the case", async () => {
+      await service.list(null, { player: '  Asterisk ' });
+      expect(attemptQb.andWhere).toHaveBeenCalledWith(
+        'LOWER(enrolment.handle) = LOWER(:player)',
+        { player: 'Asterisk' },
+      );
+    });
+
+    it('ignores a blank player filter', async () => {
+      await service.list(null, { player: '   ' });
+      expect(attemptQb.andWhere).not.toHaveBeenCalledWith(
+        'LOWER(enrolment.handle) = LOWER(:player)',
+        expect.anything(),
+      );
     });
 
     it('can be narrowed to one day', async () => {

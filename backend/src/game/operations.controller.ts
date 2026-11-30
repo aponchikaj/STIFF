@@ -29,10 +29,10 @@ import { WarsService } from './wars.service';
 /**
  * `/api/game/admin/*` — the control room's remaining views and levers.
  *
- * `@Roles('admin')` at the class level, which is also what lets an
- * admin.stiff.co session reach these at all. Every write here is recorded in
- * `admin_audit_logs` by the interceptor, like every other admin write; the
- * coin correction and the organised war are the two that most deserve it.
+ * `@Roles('admin')` at the class level, so only an admin account reaches
+ * these. Writes are not audited since the admin panel and its
+ * `admin_audit_logs` interceptor were removed; the coin correction and the
+ * organised war are the two that most need it back.
  *
  * Nothing here lets an admin bet. An operator who can see every pool and
  * settle every war has no business holding a stake in one.
