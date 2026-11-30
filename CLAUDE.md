@@ -12,7 +12,10 @@ always `cd` into the right one before running npm commands.
 
 There is no admin panel, no staff workspace and no game admin panel any more
 (removed 2026-11-27; the code is kept in the tags `archive/admin`,
-`archive/staff` and `archive/game-admin`). Admins are ordinary shop accounts
+`archive/staff` and `archive/game-admin`). Every other retired branch
+(`coming-soon`, the `cloudflare-migration-*` attempt) is likewise kept only as
+an `archive/*` tag; the live branches are `main`, `stage`, `pre-prod` and
+`game`. Admins are ordinary shop accounts
 with `role=admin`, and the admin endpoints under `@Roles('admin')` still exist —
 including `/api/game/admin/*`, which is due to be reworked before the game
 launches.
@@ -41,14 +44,28 @@ launches.
 
 ## Hosting
 
+Checked from outside on 2026-12-01 (`curl -sI`, `dig`; DNS for stiff.ge is on
+Cloudflare, registrar Magticom):
+
 | Site | Served by | Branch |
 |---|---|---|
-| stiff.ge, www.stiff.ge | Vercel project `stiff` | `main` |
-| game.stiff.ge | Cloudflare Worker `stiff-game` | `game` |
+| stiff.ge, www.stiff.ge | Cloudflare Worker `stiff-game` (the **game**, custom domain) | `game` |
+| game.stiff.ge | Cloudflare Worker `stiff-game` (same Worker) | `game` |
+| journal.stiff.ge | Cloudflare Worker `stiff-journal` | `presentation/` on `main`, `npm run cf:deploy` |
 | stage.stiff.ge, pre-prod.stiff.ge | Vercel project `stiff` (Basic auth) | `stage`, `pre-prod` |
+| stiff-vert.vercel.app | Vercel project `stiff`, production (the **shop**) | `main` |
 | API | Fly.io app `stiff-backend` (`stiff-backend.fly.dev`) | deployed by hand from `backend/` |
 
-When the game launches, stiff.ge moves to the `game` branch's Worker.
+The game has already taken stiff.ge: the shop's production build on `main`
+deploys to Vercel but has **no public domain**. The Vercel project `stiff`
+still lists `stiff.ge` and `www.stiff.ge` (→ the old `coming-soon` branch);
+both are dead entries, because a Worker custom domain wins over DNS. So the
+shop's pages (`/clothing`, `/gallery`, `/cart`, collab QR links `/c/...`) are
+404 on stiff.ge.
+
+Legacy, still live on Vercel and due to be paused or deleted: `stiff-admin`
+(admin.stiff.ge), `stiff-staff` (staff.stiff.ge), `stiff-presentation` (the
+old investor deck on stiff-presentation.vercel.app).
 
 The API runs as **exactly one Fly machine**. There is no Redis: rate limits
 are counted in process memory and every `@Cron` job runs on every process
@@ -60,10 +77,9 @@ the jobs) first.
 
 | Branch | Carries | Deploys to |
 |---|---|---|
-| `main` | `frontend/` + `backend/` | stiff.ge (production shop) |
+| `main` | `frontend/` + `backend/` + `presentation/` | Vercel `stiff` production (shop), journal.stiff.ge |
 | `stage`, `pre-prod` | same as `main` | stage.stiff.ge, pre-prod.stiff.ge |
-| `game` | everything in `main` **plus** `game/` | game.stiff.ge |
-| `coming-soon` | the original holding page | historical — do not build on it |
+| `game` | everything in `main` **plus** `game/` | stiff.ge, www.stiff.ge, game.stiff.ge |
 
 `game` is a **superset** of `main`, not a sibling of it. One Nest app serves
 both: `/api/*` is the shop and `/api/game/*` is the game, so
@@ -80,8 +96,8 @@ only on its own.
   What a screen *does* — a verdict, a score correction, the cheat rules — is
   `backend/src/game/`, and belongs on **`main`**.
 
-Never author shop or backend work on `game`. It would reach game.stiff.ge and
-never reach stiff.ge, and moving it later means rewriting history.
+Never author shop or backend work on `game`. It would reach the game Worker and
+never reach the shop, and moving it later means rewriting history.
 
 ### Keeping `game` current
 
