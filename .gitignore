@@ -31,3 +31,6 @@ game/tsconfig.tsbuildinfo
 # the same time — a plain checkout of one deletes the other's app directory.
 # Create with: git worktree add .worktrees/<branch> <branch>
 .worktrees/
+
+# Playwright MCP screenshots and console logs
+.playwright-mcp/
