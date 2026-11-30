@@ -1,7 +1,7 @@
 {
   "name": "stiff-skills",
   "version": "1.0.0",
-  "description": "50-skill agent library covering marketing, SEO, animation, design, UI/UX, software engineering, and product strategy",
+  "description": "The STIFF repo's curated skill library (see .claude/skills/INDEX.md)",
   "author": {
     "name": "STIFF"
   },

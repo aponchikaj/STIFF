@@ -41,13 +41,21 @@ The next push then prompts for username and token. Give it one with
 
 DNS for stiff.ge is on Cloudflare.
 
+Checked from outside on 2026-12-01.
+
 | Host | Served by | Branch |
 |---|---|---|
-| `www.stiff.ge` (`stiff.ge` redirects to it) | Vercel project `stiff`, Root Directory `frontend` | `main` |
-| `game.stiff.ge` | Cloudflare Worker `stiff-game` (custom domain) | `game`, deployed with `npm run cf:deploy` from `game/` |
+| `stiff.ge`, `www.stiff.ge` | Cloudflare Worker `stiff-game` (custom domain) — the **game** | `game` |
+| `game.stiff.ge` | Cloudflare Worker `stiff-game` (custom domain) | `game` |
 | `stage.stiff.ge`, `pre-prod.stiff.ge` | Vercel project `stiff` (Basic auth) | `stage`, `pre-prod` |
+| `stiff-vert.vercel.app` | Vercel project `stiff`, Root Directory `frontend` — the **shop**, no public domain | `main` |
 | `journal.stiff.ge` | Cloudflare Worker `stiff-journal` | `presentation/`, deployed by hand |
 | API (`stiff-backend.fly.dev`) | Fly.io app `stiff-backend` | `fly deploy` from `backend/` |
+
+`stiff-game` got a new version at 2026-11-30 20:19 UTC, four minutes after
+`game` was pushed, with nobody running `cf:deploy`. A Workers Builds Git
+connection may be deploying it on push; check Workers & Pages → `stiff-game`
+→ Settings → Build before relying on either.
 
 On Vercel the production branch is under **Settings → Environments →
 Production → Branch Tracking**, not Settings → Git.
@@ -69,7 +77,12 @@ means the Worker.
 ## Removed (2026-11-27)
 
 The admin panel (`admin.stiff.ge`), staff workspace (`staff.stiff.ge`) and game
-admin panel (`admin.stiff.co`) are gone, along with their branches. Their code
-is in the tags `archive/admin`, `archive/staff` and `archive/game-admin`. The
-Vercel projects `stiff-admin` and `stiff-staff` and the old Render service were
-paused rather than deleted.
+admin panel (`admin.stiff.co`) are gone from the repo, along with their
+branches. Their code is in the tags `archive/admin`, `archive/staff` and
+`archive/game-admin`; `coming-soon` and the `cloudflare-migration-*` branches
+are in `archive/*` tags too (2026-12-01). The old Render service no longer
+answers (`x-render-routing: no-server`).
+
+**Not yet done:** the Vercel projects `stiff-admin` and `stiff-staff` are still
+live (both return 200 on 2026-12-01) and talk to the production API. Pause
+them under Settings → General → Pause project, or delete them.

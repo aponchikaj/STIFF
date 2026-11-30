@@ -18,17 +18,12 @@ node_modules/
 .next/
 dist/
 
-# Build leftovers from the removed staff/ and admin/ apps, and from game/ on
-# branches without it.
-staff/next-env.d.ts
-staff/tsconfig.tsbuildinfo
-admin/next-env.d.ts
-admin/tsconfig.tsbuildinfo
+# Build leftovers from game/ on branches without it.
 game/next-env.d.ts
 game/tsconfig.tsbuildinfo
 
-# Sibling checkouts of the superset branches, so `admin` and `game` can run at
-# the same time — a plain checkout of one deletes the other's app directory.
+# Sibling checkouts of the superset branches, so `game` can run next to `main`
+# — a plain checkout of one deletes the other's app directory.
 # Create with: git worktree add .worktrees/<branch> <branch>
 .worktrees/
 
