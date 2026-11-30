@@ -1,11 +1,14 @@
 # STIFF
 
-Monorepo for the STIFF brand site: Next.js frontend and NestJS API.
+Monorepo for STIFF: the shop (Next.js), the API (NestJS), the sponsor journal
+(Next.js static export), and on the `game` branch the game (Next.js).
 
 ## Structure
 
 - `frontend/` — Next.js (App Router, `src/`) + TypeScript + Tailwind CSS v4
-- `backend/` — NestJS 11 + TypeORM + PostgreSQL
+- `backend/` — NestJS 11 + TypeORM + PostgreSQL, one API for the shop and the game
+- `presentation/` — the sponsor journal (journal.stiff.ge)
+- `game/` — the game's player app, on the `game` branch only
 
 There is no Docker. Postgres is a hosted Supabase instance shared by local
 development and production — treat every schema change as a production change.
@@ -51,8 +54,9 @@ http://localhost:3000
 
 | What | Where | Branch |
 |---|---|---|
-| Shop (`frontend/`) | Vercel project `stiff`, at stiff.ge | `main` |
-| Game (`game/`) | Cloudflare Worker `stiff-game`, at game.stiff.ge | `game` |
+| Game (`game/`) | Cloudflare Worker `stiff-game`, at **stiff.ge**, www.stiff.ge and game.stiff.ge | `game` |
+| Shop (`frontend/`) | Vercel project `stiff`, production at stiff-vert.vercel.app (no public domain yet) | `main` |
+| Journal (`presentation/`) | Cloudflare Worker `stiff-journal`, at journal.stiff.ge | `main`, deployed by hand: `cd presentation && npm run cf:deploy` |
 | API (`backend/`) | Fly.io app `stiff-backend` (`backend/fly.toml`) | deployed by hand: `cd backend && fly deploy` |
 | Stage / pre-prod | Vercel project `stiff` (Basic auth) | `stage`, `pre-prod` |
 
