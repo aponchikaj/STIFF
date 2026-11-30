@@ -178,4 +178,5 @@ covers the JS-driven kind that CSS cannot reach.
 Per the root `CLAUDE.md`: the game app is not shop work and must not ship to
 the shop. `game/` belongs on the **`game`** branch, which is a superset of
 `main` — it takes shop work by `git merge main`, never by having it authored
-there. It is served at game.stiff.ge, and moves to stiff.ge at launch.
+there. The Worker `stiff-game` serves it at stiff.ge, www.stiff.ge and
+game.stiff.ge (checked 2026-12-01).

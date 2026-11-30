@@ -8,10 +8,10 @@ things that are easy to get wrong.
 
 ## Branch
 
-`game/` belongs on the **`game`** branch, never on `main`. It is a fourth
-Next app and must not ship to stiff.ge. Like `staff`, `admin` and
-`game-admin`, that branch is a superset of `main` and takes shop work by
-`git merge main` — never by having it authored there.
+`game/` belongs on the **`game`** branch, never on `main`, so it never ships
+with the shop. That branch is a superset of `main` and takes shop work by
+`git merge main` — never by having it authored there. The Worker
+`stiff-game` serves it at stiff.ge, www.stiff.ge and game.stiff.ge.
 
 ## Running it
 
