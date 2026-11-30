@@ -56,7 +56,6 @@ export function MobileMenu() {
         }
       : { label: "Log in", href: "/login" },
     ...(user ? [{ label: "Settings", href: "/settings" }] : []),
-    ...(user?.role === "admin" ? [{ label: "Admin", href: "/admin" }] : []),
   ];
 
   return (

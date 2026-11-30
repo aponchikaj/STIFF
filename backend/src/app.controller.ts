@@ -6,7 +6,7 @@ import { Public } from './common/decorators/public.decorator';
 export class AppController {
   constructor(private readonly appService: AppService) {}
 
-  /** Host root — UptimeRobot points at https://stiff-i3nq.onrender.com with no path. */
+  /** Host root — uptime monitors point at the bare host with no path. */
   @Public()
   @Get()
   rootHealth() {

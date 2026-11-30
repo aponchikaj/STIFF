@@ -427,8 +427,7 @@ active player with `nerve = 0` **and** `heartsRemaining = 0` **and**
 Players start with hearts, so this never catches someone who only just
 joined.
 
-Both sweeps run under `LeaderLockService` (one instance only when Redis is
-configured), notify each person through `NotificationsService`, and log a
+Both sweeps run once per night on the single API instance, notify each person through `NotificationsService`, and log a
 failure rather than letting it reach the scheduler.
 
 ## Cheat detection
@@ -693,8 +692,8 @@ many the reporter has filed and how many were upheld or dismissed.
 kind, priority and reason, the oldest wait, what is hidden, and the ten
 most-reported things.
 
-Every admin call here is a state change under `@Roles('admin')`, so it
-lands in `admin_audit_logs` like the rest of the panel's work.
+Every admin call here is a state change under `@Roles('admin')`. Since the
+admin panel was removed, these are not written to `admin_audit_logs`.
 
 ## Endpoints
 
@@ -812,12 +811,11 @@ Migration `1787280000000-GameDiscipline` **drops
 with `ON CONFLICT ("enrolmentId", "day")`, and Postgres refuses that clause
 the moment no unique index matches it — so any branch still running the old
 code breaks on the next upload once the migration has run against the shared
-database. Deploy `main` and merge it into `staff`, `admin`, `stage` and
+database. Deploy `main` and merge it into `game`, `stage` and
 `pre-prod` in the same sitting:
 
 ```bash
-git checkout staff    && git merge main && git push origin staff
-git checkout admin    && git merge main && git push origin admin
+git checkout game     && git merge main && git push origin game
 git checkout stage    && git merge main && git push origin stage
 git checkout pre-prod && git merge main && git push origin pre-prod
 ```

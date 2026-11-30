@@ -1,7 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
-import { LeaderLockService } from '../common/redis/leader-lock.service';
 import { User } from '../users/user.entity';
 import { VoteResolverService } from './ai/vote-resolver.service';
 import { GameAttemptVote } from './entities/game-attempt-vote.entity';
@@ -68,7 +67,6 @@ describe('VotingService', () => {
   let enrolments: { require: jest.Mock };
   let resolver: { resolve: jest.Mock };
   let verdicts: { settle: jest.Mock };
-  let leaderLock: { withLock: jest.Mock };
 
   beforeEach(async () => {
     jest.useFakeTimers({ now: NOW });
@@ -107,11 +105,6 @@ describe('VotingService', () => {
       }),
     };
     verdicts = { settle: jest.fn().mockResolvedValue(attempt()) };
-    leaderLock = {
-      withLock: jest.fn(
-        (_name: string, _ttl: number, job: () => Promise<unknown>) => job(),
-      ),
-    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -126,7 +119,6 @@ describe('VotingService', () => {
         { provide: EnrolmentsService, useValue: enrolments },
         { provide: VoteResolverService, useValue: resolver },
         { provide: VerdictsService, useValue: verdicts },
-        { provide: LeaderLockService, useValue: leaderLock },
       ],
     }).compile();
 
@@ -394,17 +386,10 @@ describe('VotingService', () => {
   });
 
   describe('the cron', () => {
-    it('runs through the leader lock', async () => {
-      await service.sweepVotes();
-      expect(leaderLock.withLock).toHaveBeenCalledWith(
-        'gameVotes',
-        expect.any(Number),
-        expect.any(Function),
-      );
-    });
-
     it('logs a failure rather than throwing into the scheduler', async () => {
-      leaderLock.withLock.mockRejectedValue(new Error('database gone'));
+      jest
+        .spyOn(service, 'resolveDue')
+        .mockRejectedValue(new Error('database gone'));
       await expect(service.sweepVotes()).resolves.toBeUndefined();
     });
   });

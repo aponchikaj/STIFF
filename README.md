@@ -49,11 +49,17 @@ http://localhost:3000
 
 ## Deploy
 
-- **Frontend** — Vercel. Production should track `main` with
-  `NEXT_PUBLIC_API_URL=/api`, `BACKEND_URL` pointing at the Render API, and
-  `NEXT_PUBLIC_SITE_URL=https://stiff.ge` (anything else stays out of search
-  indexes).
-- **Backend** — Render (`render.yaml`). `NODE_ENV=production`,
-  `FRONTEND_URL=https://stiff.ge`, plus the same database and secrets as local.
-- Branches `stage`, `pre-prod`, and `main` are independent deploys, not a
+| What | Where | Branch |
+|---|---|---|
+| Shop (`frontend/`) | Vercel project `stiff`, at stiff.ge | `main` |
+| Game (`game/`) | Cloudflare Worker `stiff-game`, at game.stiff.ge | `game` |
+| API (`backend/`) | Fly.io app `stiff-backend` (`backend/fly.toml`) | deployed by hand: `cd backend && fly deploy` |
+| Stage / pre-prod | Vercel project `stiff` (Basic auth) | `stage`, `pre-prod` |
+
+- **Shop** — `NEXT_PUBLIC_API_URL=/api`, `BACKEND_URL=https://stiff-backend.fly.dev`
+  and `NEXT_PUBLIC_SITE_URL=https://stiff.ge` (anything else stays out of
+  search indexes).
+- **API** — exactly one Fly machine, always on. The scheduled jobs run on
+  every process that boots, so a second machine would run each one twice.
+- Branches `stage`, `pre-prod` and `main` are independent deploys, not a
   required promotion pipeline.

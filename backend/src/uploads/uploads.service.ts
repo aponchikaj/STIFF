@@ -76,7 +76,7 @@ export class UploadsService {
     const appUrl =
       this.configService.get<string>('APP_URL') ??
       (process.env.NODE_ENV === 'production'
-        ? 'https://stiff-i3nq.onrender.com'
+        ? 'https://stiff-backend.fly.dev'
         : 'http://localhost:4000');
     return { url: `${appUrl}/uploads/${name}`, width: null, height: null };
   }
