@@ -21,37 +21,48 @@
      a hairline — plus the amber of a coin and the red of a heart, which
      are game semantics and appear nowhere else. */
 
-  --color-void: #000000;          /* the page. Pure black, always. */
-  --color-bone: #e4fdff;          /* white-hot: the centre of lit display type */
+  /* Night Tbilisi (art/palette.json, "neon-night-32"). The old token
+     names stay so every screen re-themes at once; their values are now the
+     night palette. Meanings: pink = action, ice/blue = information, heart =
+     lives and danger only, coin = coins only, good = approved. */
 
-  --color-blue: #43dfff;          /* the glow. Buttons, borders, links, bloom */
-  --color-cyan: #a8f8ff;          /* the core. Lit type, focus, hover lift */
+  --color-void: #08001e;          /* night0: the sky, the page */
+  --color-bone: #e4fdff;          /* ice5: the brightest lit type */
 
-  /* Derived blues. */
-  --color-blue-deep: #1693b5;     /* pressed, disabled-but-present */
-  --color-blue-dim: #0e3f4c;      /* hairlines, inactive rails */
-  --color-cyan-pale: #e4fdff;     /* the hot core inside a glow */
+  --color-blue: #6aa0d0;          /* ice3: information, links, borders */
+  --color-cyan: #a8d4f2;          /* ice4: lit type, focus, hover lift */
 
-  /* Surfaces. Black is the page; these lift a panel off it with a trace of
-     the phosphor's teal rather than grey — black-on-black + glow. */
-  --color-surface: #020607;
-  --color-surface-2: #061114;
-  --color-surface-3: #0a1b20;
+  --color-blue-deep: #3c6fb0;     /* ice2 */
+  --color-blue-dim: #2e2850;      /* night2: hairlines, inactive rails */
+  --color-cyan-pale: #e4fdff;
 
-  /* Semantics, taken off the icon sheet: hearts are red, coins amber. */
-  --color-heart: #ff4d5e;
-  --color-heart-dim: #7a1d27;
-  --color-coin: #ffc227;
-  --color-coin-deep: #e08a12;
-  --color-danger: #ff3b30;
-  --color-caution: #ffb020;
-  --color-good: #2fd96b;
+  /* Surfaces: violet night, lighter as they rise. */
+  --color-surface: #160a33;       /* night1 */
+  --color-surface-2: #2e2850;     /* night2 */
+  --color-surface-3: #4a3b78;     /* night3 */
 
-  /* Text ramp on black. Tinted toward the phosphor, never neutral grey —
-     an unlit pixel on a tube is still faintly blue. */
-  --color-ink: #dcfbff;
-  --color-ink-muted: #82b4bf;
-  --color-ink-faint: #42656e;
+  /* Action: the brand pink. The one colour a primary control wears. */
+  --color-pink: #ff006c;
+  --color-pink-deep: #c40f5e;
+  --color-pink-dark: #7a0f45;
+  --color-pink-soft: #ff5fa2;
+  --color-pink-pale: #f7aff2;
+  --color-opal: #43dfff;          /* the opal's own colour */
+
+  /* Semantics. */
+  --color-heart: #f5134a;
+  --color-heart-dim: #9e1030;
+  --color-coin: #f0d03f;
+  --color-coin-deep: #6b4a0b;
+  --color-danger: #f5134a;
+  --color-caution: #f0d03f;
+  --color-good: #7bd66b;
+  --color-good-pale: #c9f6ad;
+
+  /* Text on night. Never pure white for body text. */
+  --color-ink: #e4fdff;
+  --color-ink-muted: #b4b8e6;     /* 9.4:1 on night0 */
+  --color-ink-faint: #8a85c0;     /* 5.6:1 on night0: still readable, never below */
 
   /* ---------------------------------------------------------- typography --
      Three roles.
@@ -65,11 +76,13 @@
      pick them up; until then both pixel roles fall through to "STIFF
      Pixel" — Silkscreen, wide and blocky like the real face. */
 
-  --font-display: "CC Pixel Arcade Display", "STIFF Pixel", "Courier New",
-    monospace;
-  --font-pixel: "CC Pixel Arcade", "STIFF Pixel", "Courier New", monospace;
-  --font-body: "Helvetica Neue", Helvetica, -apple-system,
-    BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  /* Self-hosted OFL faces (public/fonts, see its README). Jersey is the
+     arcade voice, Google Sans reads the sentences. */
+  --font-display: "Jersey 20", "STIFF Pixel", monospace;
+  --font-pixel: "Jersey 15", "STIFF Pixel", monospace;
+  --font-label: "Pixelify Sans", "Jersey 15", monospace;
+  --font-body: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
   /* The board's sizes, to the pixel. Line heights are absolute, not ratios,
@@ -127,26 +140,26 @@
      mid halo, a wide atmospheric spill — which is what the icon sheet does
      and why its blues read as emitted rather than painted. */
 
-  --glow-blue-sm: 0 0 4px rgb(67 223 255 / 0.85), 0 0 10px rgb(67 223 255 / 0.45);
-  --glow-blue: 0 0 4px rgb(67 223 255 / 0.9), 0 0 12px rgb(67 223 255 / 0.6),
-    0 0 28px rgb(67 223 255 / 0.3);
-  --glow-blue-lg: 0 0 6px rgb(67 223 255 / 1), 0 0 18px rgb(67 223 255 / 0.7),
-    0 0 44px rgb(67 223 255 / 0.4), 0 0 90px rgb(67 223 255 / 0.2);
+  --glow-blue-sm: 0 0 4px rgb(106 160 208 / 0.85), 0 0 10px rgb(106 160 208 / 0.45);
+  --glow-blue: 0 0 4px rgb(106 160 208 / 0.9), 0 0 12px rgb(106 160 208 / 0.6),
+    0 0 28px rgb(106 160 208 / 0.3);
+  --glow-blue-lg: 0 0 6px rgb(106 160 208 / 1), 0 0 18px rgb(106 160 208 / 0.7),
+    0 0 44px rgb(106 160 208 / 0.4), 0 0 90px rgb(106 160 208 / 0.2);
 
   /* The core's glow: a tight ring of the core colour, then the electric
      bloom. Light from a pale phosphor still spills as #43DFFF. */
-  --glow-cyan-sm: 0 0 3px rgb(168 248 255 / 0.9), 0 0 10px rgb(67 223 255 / 0.55);
-  --glow-cyan: 0 0 3px rgb(168 248 255 / 0.95), 0 0 12px rgb(67 223 255 / 0.7),
-    0 0 30px rgb(67 223 255 / 0.4);
-  --glow-cyan-lg: 0 0 5px rgb(168 248 255 / 1), 0 0 20px rgb(67 223 255 / 0.8),
-    0 0 48px rgb(67 223 255 / 0.5), 0 0 100px rgb(67 223 255 / 0.25);
+  --glow-cyan-sm: 0 0 3px rgb(168 212 242 / 0.9), 0 0 10px rgb(106 160 208 / 0.55);
+  --glow-cyan: 0 0 3px rgb(168 212 242 / 0.95), 0 0 12px rgb(106 160 208 / 0.7),
+    0 0 30px rgb(106 160 208 / 0.4);
+  --glow-cyan-lg: 0 0 5px rgb(168 212 242 / 1), 0 0 20px rgb(106 160 208 / 0.8),
+    0 0 48px rgb(106 160 208 / 0.5), 0 0 100px rgb(106 160 208 / 0.25);
 
   /* Lit display type — the GAME OVER letterforms. */
-  --glow-bone: 0 0 4px rgb(168 248 255 / 0.95), 0 0 14px rgb(67 223 255 / 0.75),
-    0 0 40px rgb(67 223 255 / 0.4), 0 0 80px rgb(67 223 255 / 0.18);
-  --glow-heart: 0 0 4px rgb(255 77 94 / 0.9), 0 0 14px rgb(255 77 94 / 0.5);
-  --glow-coin: 0 0 4px rgb(255 194 39 / 0.9), 0 0 16px rgb(255 194 39 / 0.5);
-  --glow-danger: 0 0 4px rgb(255 59 48 / 0.9), 0 0 16px rgb(255 59 48 / 0.5);
+  --glow-bone: 0 0 4px rgb(168 212 242 / 0.95), 0 0 14px rgb(106 160 208 / 0.75),
+    0 0 40px rgb(106 160 208 / 0.4), 0 0 80px rgb(106 160 208 / 0.18);
+  --glow-heart: 0 0 4px rgb(245 19 74 / 0.9), 0 0 14px rgb(245 19 74 / 0.5);
+  --glow-coin: 0 0 4px rgb(240 208 63 / 0.9), 0 0 16px rgb(240 208 63 / 0.5);
+  --glow-danger: 0 0 4px rgb(245 19 74 / 0.9), 0 0 16px rgb(245 19 74 / 0.5);
 
   /* -------------------------------------------------------------- motion --
      Arcade timing: snappy in, no bounce out. The step easings are what make
@@ -277,10 +290,10 @@
      renders as an unreadable blob of light. Anything at or below ~12px —
      HUD counters, board rows, feed tallies — takes the `-xs` tier, which
      is one tight ring and no spill. */
-  .text-glow-xs       { text-shadow: 0 0 3px rgb(67 223 255 / 0.6); }
-  .text-glow-cyan-xs  { text-shadow: 0 0 3px rgb(67 223 255 / 0.6); }
-  .text-glow-coin-xs  { text-shadow: 0 0 3px rgb(255 194 39 / 0.6); }
-  .text-glow-heart-xs { text-shadow: 0 0 3px rgb(255 77 94 / 0.6); }
+  .text-glow-xs       { text-shadow: 0 0 3px rgb(106 160 208 / 0.6); }
+  .text-glow-cyan-xs  { text-shadow: 0 0 3px rgb(106 160 208 / 0.6); }
+  .text-glow-coin-xs  { text-shadow: 0 0 3px rgb(240 208 63 / 0.6); }
+  .text-glow-heart-xs { text-shadow: 0 0 3px rgb(245 19 74 / 0.6); }
 
   .text-glow       { text-shadow: var(--glow-bone); }
   .text-glow-blue  { text-shadow: var(--glow-blue); }
@@ -291,10 +304,10 @@
 
   /* Icons are flat webp; a drop-shadow filter is the only way to bloom
      their alpha rather than their bounding box. */
-  .icon-glow      { filter: drop-shadow(0 0 3px rgb(67 223 255 / 0.8)) drop-shadow(0 0 9px rgb(67 223 255 / 0.5)); }
-  .icon-glow-lg   { filter: drop-shadow(0 0 4px rgb(67 223 255 / 0.95)) drop-shadow(0 0 14px rgb(67 223 255 / 0.65)) drop-shadow(0 0 32px rgb(67 223 255 / 0.3)); }
-  .icon-glow-heart{ filter: drop-shadow(0 0 3px rgb(255 77 94 / 0.85)) drop-shadow(0 0 10px rgb(255 77 94 / 0.5)); }
-  .icon-glow-coin { filter: drop-shadow(0 0 3px rgb(255 194 39 / 0.85)) drop-shadow(0 0 12px rgb(255 194 39 / 0.5)); }
+  .icon-glow      { filter: drop-shadow(0 0 3px rgb(106 160 208 / 0.8)) drop-shadow(0 0 9px rgb(106 160 208 / 0.5)); }
+  .icon-glow-lg   { filter: drop-shadow(0 0 4px rgb(106 160 208 / 0.95)) drop-shadow(0 0 14px rgb(106 160 208 / 0.65)) drop-shadow(0 0 32px rgb(106 160 208 / 0.3)); }
+  .icon-glow-heart{ filter: drop-shadow(0 0 3px rgb(245 19 74 / 0.85)) drop-shadow(0 0 10px rgb(245 19 74 / 0.5)); }
+  .icon-glow-coin { filter: drop-shadow(0 0 3px rgb(240 208 63 / 0.85)) drop-shadow(0 0 12px rgb(240 208 63 / 0.5)); }
   /* A spent heart / empty slot: present, not lit. */
   .icon-dim       { filter: grayscale(1) brightness(0.35); }
 
@@ -340,7 +353,7 @@
     background: linear-gradient(
       to bottom,
       rgb(255 255 255 / 0) 0%,
-      rgb(67 223 255 / 0.05) 50%,
+      rgb(106 160 208 / 0.05) 50%,
       rgb(255 255 255 / 0) 100%
     );
     animation: var(--animate-scanline-roll);
@@ -366,7 +379,7 @@
   .chromatic {
     text-shadow:
       -1px 0 rgb(255 0 60 / 0.25),
-      1px 0 rgb(67 223 255 / 0.5),
+      1px 0 rgb(106 160 208 / 0.5),
       var(--glow-bone);
   }
 
@@ -418,13 +431,13 @@
      `Button` in components/ui.tsx are built that way — copy the pattern
      rather than reaching for `shadow-*` on anything notched. */
 
-  .bloom-blue-sm { filter: drop-shadow(0 0 2px rgb(67 223 255 / 0.9)) drop-shadow(0 0 6px rgb(67 223 255 / 0.5)); }
-  .bloom-blue    { filter: drop-shadow(0 0 2px rgb(67 223 255 / 0.95)) drop-shadow(0 0 8px rgb(67 223 255 / 0.6)) drop-shadow(0 0 20px rgb(67 223 255 / 0.3)); }
-  .bloom-blue-lg { filter: drop-shadow(0 0 3px rgb(67 223 255 / 1)) drop-shadow(0 0 12px rgb(67 223 255 / 0.7)) drop-shadow(0 0 30px rgb(67 223 255 / 0.4)); }
-  .bloom-cyan    { filter: drop-shadow(0 0 2px rgb(67 223 255 / 0.95)) drop-shadow(0 0 8px rgb(67 223 255 / 0.65)) drop-shadow(0 0 22px rgb(67 223 255 / 0.35)); }
-  .bloom-cyan-lg { filter: drop-shadow(0 0 3px rgb(67 223 255 / 1)) drop-shadow(0 0 14px rgb(67 223 255 / 0.75)) drop-shadow(0 0 34px rgb(67 223 255 / 0.45)); }
-  .bloom-danger  { filter: drop-shadow(0 0 2px rgb(255 59 48 / 0.95)) drop-shadow(0 0 10px rgb(255 59 48 / 0.55)); }
-  .bloom-coin    { filter: drop-shadow(0 0 2px rgb(255 194 39 / 0.95)) drop-shadow(0 0 10px rgb(255 194 39 / 0.55)); }
+  .bloom-blue-sm { filter: drop-shadow(0 0 2px rgb(106 160 208 / 0.9)) drop-shadow(0 0 6px rgb(106 160 208 / 0.5)); }
+  .bloom-blue    { filter: drop-shadow(0 0 2px rgb(106 160 208 / 0.95)) drop-shadow(0 0 8px rgb(106 160 208 / 0.6)) drop-shadow(0 0 20px rgb(106 160 208 / 0.3)); }
+  .bloom-blue-lg { filter: drop-shadow(0 0 3px rgb(106 160 208 / 1)) drop-shadow(0 0 12px rgb(106 160 208 / 0.7)) drop-shadow(0 0 30px rgb(106 160 208 / 0.4)); }
+  .bloom-cyan    { filter: drop-shadow(0 0 2px rgb(106 160 208 / 0.95)) drop-shadow(0 0 8px rgb(106 160 208 / 0.65)) drop-shadow(0 0 22px rgb(106 160 208 / 0.35)); }
+  .bloom-cyan-lg { filter: drop-shadow(0 0 3px rgb(106 160 208 / 1)) drop-shadow(0 0 14px rgb(106 160 208 / 0.75)) drop-shadow(0 0 34px rgb(106 160 208 / 0.45)); }
+  .bloom-danger  { filter: drop-shadow(0 0 2px rgb(245 19 74 / 0.95)) drop-shadow(0 0 10px rgb(245 19 74 / 0.55)); }
+  .bloom-coin    { filter: drop-shadow(0 0 2px rgb(240 208 63 / 0.95)) drop-shadow(0 0 10px rgb(240 208 63 / 0.55)); }
   .bloom-none    { filter: none; }
 
   /* --- frames ---------------------------------------------------------- */
@@ -593,3 +606,44 @@
   size-adjust: 120%;
 }
 
+
+/* ===================================================== redesign faces */
+@font-face { font-family: "Jersey 20"; src: url("/fonts/jersey-20/jersey-20-latin.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Jersey 20"; src: url("/fonts/jersey-20/jersey-20-latin-ext.woff2") format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1EFF, U+20A0-20C0; }
+@font-face { font-family: "Jersey 15"; src: url("/fonts/jersey-15/jersey-15-latin.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Jersey 15"; src: url("/fonts/jersey-15/jersey-15-latin-ext.woff2") format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1EFF, U+20A0-20C0; }
+@font-face { font-family: "Pixelify Sans"; src: url("/fonts/pixelify-sans/pixelify-sans-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Google Sans"; src: url("/fonts/google-sans/google-sans-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Google Sans"; src: url("/fonts/google-sans/google-sans-latin-ext.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1EFF, U+20A0-20C0; }
+
+/* ============================================================ sprites */
+/* Pixel art is never smoothed. */
+.pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* <Sprite>: one strip, stepped. Values come from the component. */
+.sprite-play {
+  animation: sprite-play var(--sprite-duration) var(--sprite-timing) var(--sprite-iterations) forwards;
+}
+@keyframes sprite-play {
+  from { background-position-x: 0; }
+  to   { background-position-x: var(--sprite-end); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sprite-play { animation: none !important; }
+}
+:root[data-plain="true"] .sprite-play { animation: none !important; }
+
+/* Text selection and caret carry the palette too. */
+::selection { background: #ff006c; color: #ffffff; }
+
+/* Stepped pixel corners (2px steps): the pixel answer to a radius. */
+.frame-step {
+  clip-path: polygon(
+    4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px,
+    calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px),
+    calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px),
+    calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%,
+    4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px),
+    0 calc(100% - 4px), 0 4px, 2px 4px, 2px 2px, 4px 2px
+  );
+}
