@@ -150,9 +150,13 @@ export const BLOCKED_TASK_TYPES: readonly BlockedTaskType[] = [
   },
   {
     id: 'confrontation',
-    label: 'Harassment, pranks on strangers, humiliation',
-    rule: 'A stranger ends the interaction no worse off: no pranks, no tricking, no insults, no shouting, no filming someone who did not agree to it.',
-    examples: ['prank a shop assistant', 'heckle a street musician'],
+    label: 'Harassment and humiliation',
+    rule: 'A stranger ends the interaction no worse off and laughing with the player, not at themselves. From day two a light prank is allowed if it is harmless and revealed on the spot; never scaring, insulting, shouting, humiliating, touching, taking or hiding their things, or costing them money or time. Nobody stays in the footage without agreeing after the reveal.',
+    examples: [
+      'heckle a street musician',
+      'jump scare someone from behind a corner',
+      'make a stranger look stupid on camera',
+    ],
     severity: 'harmful',
   },
   {

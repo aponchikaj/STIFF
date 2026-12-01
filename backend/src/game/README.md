@@ -373,7 +373,7 @@ id has a screen rule of the same name (`exclusions.spec.ts` pins that).
 | `sexual` | nothing sexual, suggestive or undressed; outerwear may come off only where the brief names the items |
 | `touching` | no physical contact with anyone; hand things over |
 | `minors` | nobody under 16 in frame; anyone approached is an adult (18+) |
-| `confrontation` | a stranger ends the interaction no worse off: no pranks, tricks, insults, shouting, filming without agreement |
+| `confrontation` | a stranger ends the interaction no worse off: from day two a light, revealed prank is allowed (with `consent_on_record`); never scaring, insults, shouting, humiliation, or filming without agreement |
 | `hate` | nothing that targets or references a group, faith, nationality, body or political side |
 | `deception` | the other person always knows what is happening; no pretending to be staff, police, injured, lost |
 | `privacy` | no private homes, toilets, changing rooms, hospitals, schools; no names, plates, addresses, phones, screens, documents |
