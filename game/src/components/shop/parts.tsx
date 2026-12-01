@@ -1,29 +1,62 @@
 "use client";
 
 /**
- * Small pieces the shop screens share: money formatting, the price tag,
- * the two-step buy button, and the celebration when something is bought.
+ * Small pieces the shop screens share: money formatting, price tags, the
+ * two-step buy button, the pixel panel, and the moment after buying.
+ *
+ * Coins (gold, the `coin_spin` sprite) are earned and spent in the coin
+ * shop. Opals (ice blue, `icon_opal`) are coin packs bought with lari. The
+ * two never share a colour.
  */
 
-import confetti from "canvas-confetti";
-import { motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
-import { Icon } from "@/components/icon";
-import { usePrefersReducedMotion } from "@/lib/hooks";
-import { cn, formatNumber } from "@/lib/utils";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Sprite } from "@/components/sprite";
+import { cn, formatAgo, formatNumber } from "@/lib/utils";
+
+/** Pixel panel: solid surface, 2px border, stepped corners. No radius. */
+export const PANEL = "border-2 border-surface-3 bg-surface-2 frame-step";
+
+/** The action button on a link. Pink is the action colour; void ink keeps 5:1. */
+export const ACTION_LINK =
+  "flex min-h-12 items-center justify-center bg-pink px-5 py-3 text-center font-pixel text-[20px] uppercase leading-5 tracking-[0.04em] text-void frame-step transition-colors duration-150 hover:bg-pink-soft active:bg-pink-deep";
+
+/** The same, quiet: an alternative route, not the main one. */
+export const QUIET_LINK =
+  "flex min-h-11 items-center justify-center bg-surface-3 px-4 py-2.5 text-center font-pixel text-[18px] uppercase leading-5 tracking-[0.04em] text-ink frame-step transition-colors duration-150 hover:bg-surface-3/70";
 
 /**
- * Tetri to "5 GEL" or "4.50 GEL" — whole lari drop the ".00", which in a
- * 1em-per-glyph pixel face is three characters of nothing. The face has no
- * ₾ glyph, so the code it is.
+ * Tetri to "5 ₾" or "4.50 ₾". Whole lari drop the ".00". For aria labels and
+ * plain strings; on screen use `<GelPrice>`, which sets the sign in the body
+ * face because the pixel faces have no ₾.
  */
 export function formatGel(cents: number): string {
   const lari = cents / 100;
-  return `${cents % 100 === 0 ? formatNumber(lari) : lari.toFixed(2)} GEL`;
+  return `${cents % 100 === 0 ? formatNumber(lari) : lari.toFixed(2)} ₾`;
 }
 
-/** An opal amount, in the coin colour, with the opal mark. */
-export function OpalPrice({
+/** A price in lari: digits in the pixel face, the ₾ in Google Sans. */
+export function GelPrice({
+  cents,
+  className,
+}: {
+  cents: number;
+  className?: string;
+}) {
+  const lari = cents / 100;
+  const text = cents % 100 === 0 ? formatNumber(lari) : lari.toFixed(2);
+  return (
+    <span className={cn("inline-flex items-baseline gap-1 tabular-nums", className)}>
+      <span className="font-display">{text}</span>
+      <span className="font-body text-[0.8em]">
+        <span aria-hidden>₾</span>
+        <span className="sr-only"> lari</span>
+      </span>
+    </span>
+  );
+}
+
+/** A coin amount: the coin sprite and the number, gold. */
+export function CoinPrice({
   amount,
   size = "md",
   dim = false,
@@ -32,28 +65,41 @@ export function OpalPrice({
   size?: "sm" | "md" | "lg";
   dim?: boolean;
 }) {
-  const text = {
-    sm: "text-[11px]",
-    md: "text-[14px]",
-    lg: "text-[clamp(26px,8vw,40px)]",
-  }[size];
+  const text = { sm: "text-[20px]", md: "text-[24px]", lg: "text-[40px]" }[size];
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Icon
-        name="opal"
-        size={size === "lg" ? "md" : "xs"}
-        glow={dim ? undefined : "coin"}
-        dim={dim}
-      />
+      <span className={cn(dim && "opacity-50")}>
+        <Sprite name="coin_spin" scale={size === "lg" ? 2 : 1} frame={0} />
+      </span>
       <span
         className={cn(
-          "font-pixel leading-none tabular-nums",
+          "font-display leading-none tabular-nums",
           text,
-          dim ? "text-ink-faint" : "text-coin text-glow-coin-xs",
-          size === "lg" && !dim && "text-glow-coin",
+          dim ? "text-ink-faint" : "text-coin",
         )}
       >
         {formatNumber(amount)}
+        <span className="sr-only"> coins</span>
+      </span>
+    </span>
+  );
+}
+
+/** An opal amount, opal colour. */
+export function OpalAmount({
+  amount,
+  size = "md",
+}: {
+  amount: number;
+  size?: "sm" | "md" | "lg";
+}) {
+  const text = { sm: "text-[20px]", md: "text-[28px]", lg: "text-[40px]" }[size];
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Sprite name="icon_opal" scale={size === "lg" ? 2 : 1} />
+      <span className={cn("font-display leading-none tabular-nums text-opal", text)}>
+        {formatNumber(amount)}
+        <span className="sr-only"> opals</span>
       </span>
     </span>
   );
@@ -62,21 +108,21 @@ export function OpalPrice({
 /**
  * A buy button that asks twice.
  *
- * The first press arms it — it turns amber and says "Tap again to pay" for
- * four seconds, with the time draining along its bottom edge — and only a
- * second press inside that window buys. Opals are earned slowly and can be
- * bought with money; a stray tap must not spend them. One button, not a
- * dialog over a sheet: the decision stays where the eye already is.
+ * The first press arms it and the label says exactly what the second press
+ * does; four seconds later it disarms. A stray tap must not spend money.
+ * While `busy` it says what it is waiting on instead of a bare spinner.
  */
 export function ConfirmButton({
   label,
   confirmLabel,
+  busyLabel = "Working",
   busy,
   disabled,
   onConfirm,
 }: {
   label: string;
   confirmLabel: string;
+  busyLabel?: string;
   busy: boolean;
   disabled?: boolean;
   onConfirm: () => void;
@@ -98,96 +144,72 @@ export function ConfirmButton({
   }
 
   return (
-    <span className={cn("block w-full", disabled ? "" : armed ? "bloom-coin" : "bloom-blue")}>
+    <div className="flex flex-col gap-2">
       <button
         type="button"
         onClick={press}
         disabled={disabled || busy}
         aria-live="polite"
         className={cn(
-          "relative block w-full overflow-hidden py-4 font-pixel text-[13px] uppercase tracking-[0.04em] frame-notch transition-colors duration-200",
+          "block min-h-14 w-full px-4 py-3.5 font-pixel text-[22px] uppercase leading-6 tracking-[0.04em] frame-step transition-colors duration-150",
           disabled
             ? "cursor-not-allowed bg-surface-3 text-ink-faint"
             : armed
-              ? "bg-coin text-void"
-              : "bg-blue text-void hover:bg-cyan",
+              ? "bg-pink-pale text-void"
+              : "bg-pink text-void hover:bg-pink-soft active:bg-pink-deep",
         )}
       >
         {busy ? (
-          <span className="animate-[blink_0.7s_steps(2,end)_infinite]">▮▮▮</span>
+          <span>
+            {busyLabel}
+            <span className="animate-[blink_0.7s_steps(2,end)_infinite]"> ▮</span>
+          </span>
         ) : armed ? (
           confirmLabel
         ) : (
           label
         )}
-        {armed && !busy ? (
-          <motion.span
-            aria-hidden
-            className="absolute bottom-0 left-0 h-1 bg-void/40"
-            initial={{ width: "100%" }}
-            animate={{ width: "0%" }}
-            transition={{ duration: 4, ease: "linear" }}
-          />
-        ) : null}
       </button>
-    </span>
+      {armed && !busy ? (
+        <p role="status" className="text-center font-body text-[14px] leading-[18px] text-ink-muted">
+          Press again within 4 seconds to confirm. Nothing is bought until you do.
+        </p>
+      ) : null}
+    </div>
   );
 }
 
-/** Opal-coloured confetti, once, unless the reader asked for less motion. */
-export function useCelebrate(): () => void {
-  const reduced = usePrefersReducedMotion();
-  return () => {
-    if (reduced) return;
-    void confetti({
-      particleCount: 90,
-      spread: 75,
-      startVelocity: 38,
-      origin: { y: 0.65 },
-      colors: ["#a8f8ff", "#43dfff", "#a8f8ff", "#ffc227", "#ffffff"],
-      shapes: ["square"],
-      scalar: 0.9,
-      disableForReducedMotion: true,
-    });
-  };
-}
-
-/** The moment after buying: what you got, and where it went. */
+/** The moment after buying: the coin burst, what you got, where it went. */
 export function Bought({
   title,
   detail,
   onDone,
 }: {
   title: string;
-  detail: string;
+  detail: ReactNode;
   onDone: () => void;
 }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.96 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      className="flex flex-col items-center gap-5 px-6 py-12 text-center"
+    <div
+      className="flex flex-col items-center gap-4 px-6 py-10 text-center"
       role="status"
     >
-      <motion.span
-        initial={{ rotate: -12, scale: 0.6 }}
-        animate={{ rotate: 0, scale: 1 }}
-        transition={{ type: "spring", stiffness: 260, damping: 14 }}
-      >
-        <Icon name="gift" size="2xl" glow="lg" />
-      </motion.span>
-      <span className="font-pixel text-[18px] uppercase tracking-[0.04em] text-good [text-shadow:0_0_4px_rgb(47_217_107/0.9),0_0_16px_rgb(47_217_107/0.5)]">
+      <Sprite name="fx_coin_burst" scale={4} />
+      <span className="font-display text-[36px] uppercase leading-none text-good">
         {title}
       </span>
-      <p className="max-w-xs font-body text-body-sm leading-[20px] text-ink-muted">{detail}</p>
-      <button
-        type="button"
-        onClick={onDone}
-        className="mt-2 font-pixel text-[11px] uppercase tracking-[0.04em] text-blue hover:text-cyan"
-      >
-        ▶ Back to the shop
+      <p className="max-w-xs font-body text-[16px] leading-[22px] text-ink-muted">
+        {detail}
+      </p>
+      <button type="button" onClick={onDone} className={cn(ACTION_LINK, "mt-2 w-full max-w-xs")}>
+        Back to the shop
       </button>
-    </motion.div>
+    </div>
   );
+}
+
+/** "just now", "5m ago", "2d ago". `formatAgo` alone reads "now ago". */
+export function ago(iso: string): string {
+  const short = formatAgo(iso);
+  return short === "now" ? "just now" : short ? `${short} ago` : "";
 }

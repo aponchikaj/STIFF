@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { CrtOverlay } from "@/components/crt";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
@@ -15,8 +14,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Pure black, so the browser chrome disappears into the page on mobile.
-  themeColor: "#000000",
+  // The page colour (void), so the browser chrome disappears into the page.
+  themeColor: "#08001e",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
@@ -31,18 +30,14 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        {/* The pixel stand-in is self-hosted (see globals.css for why it
-            is not next/font). Preloaded so the title screen does not flash
-            in Courier while it arrives. */}
-        <link rel="preload" href="/fonts/Silkscreen-Bold.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <link rel="preload" href="/fonts/Silkscreen-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        {/* Jersey is self-hosted (see globals.css). Preloaded so the HUD and
+            headlines do not flash in the monospace fallback. */}
+        <link rel="preload" href="/fonts/jersey-15/jersey-15-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/jersey-20/jersey-20-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
       <body className="bg-void text-ink antialiased">
         <Providers>
           {children}
-          {/* Over everything, pointer-events-none. The whole app is on a
-              tube; this is the glass. */}
-          <CrtOverlay />
         </Providers>
       </body>
     </html>

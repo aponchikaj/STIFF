@@ -9,12 +9,13 @@
  * one otherwise, offset to the server's clock, or the development demo.
  */
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { TaskArea, TaskOffer } from "@/components/play-task";
-import { Button, Loading } from "@/components/ui";
-import { ApiError, type Season, type SeasonDay } from "@/lib/api";
+import { ActionButton, StepFrame } from "@/components/opal/opal-art";
+import { Sprite } from "@/components/sprite";
+import { Loading } from "@/components/ui";
+import { ApiError, errorMessages, type Season, type SeasonDay } from "@/lib/api";
 import { useServerNow } from "@/lib/opal-clock";
 import { demoSeason, isDemoMode, type DemoMode } from "@/lib/opal-demo";
 import { useDashboard, useSeason } from "@/lib/queries";
@@ -78,7 +79,8 @@ export function opalHref(day: SeasonDay, demo: DemoMode | null): string {
 
 export function Waiting({ label = "FINDING THE OPALS" }: { label?: string }) {
   return (
-    <main className="flex min-h-[70dvh] items-center justify-center">
+    <main className="flex min-h-[70dvh] flex-col items-center justify-center gap-4">
+      <Sprite name="opal_spin" scale={4} />
       <Loading label={label} />
     </main>
   );
@@ -131,17 +133,30 @@ export function OpenOpal({ day, dashboard }: { day: SeasonDay; dashboard: Dashbo
   const signedOut =
     dashboard.error instanceof ApiError && dashboard.error.isUnauthorized;
 
-  if (dashboard.isLoading) return <Loading label="READING YOUR TASK" />;
+  if (dashboard.isLoading) return <Loading label="READING YOUR DARE" />;
+
+  // The API is down or broke: say so, and let them try again. It is not
+  // the same as being signed out.
+  if (dashboard.error && !signedOut) {
+    return (
+      <Gate title="Could not reach the game" tone="danger">
+        <p className="m-0 font-body text-[16px] leading-6 text-ink-muted">
+          {errorMessages(dashboard.error)[0]} Your dare and your clock are safe on the server.
+        </p>
+        <ActionButton onClick={() => void dashboard.refetch()} loading={dashboard.isFetching}>
+          TRY AGAIN
+        </ActionButton>
+      </Gate>
+    );
+  }
 
   if (signedOut || !dashboard.data) {
     return (
-      <Gate title="Sign in to take its task">
-        <Link href="/login">
-          <Button size="lg">Sign in</Button>
-        </Link>
-        <Link href="/join">
-          <Button variant="quiet">Join the game</Button>
-        </Link>
+      <Gate title="Sign in to take this dare">
+        <ActionButton href="/login">SIGN IN</ActionButton>
+        <ActionButton href="/join" variant="secondary">
+          JOIN THE GAME
+        </ActionButton>
       </Gate>
     );
   }
@@ -151,22 +166,21 @@ export function OpenOpal({ day, dashboard }: { day: SeasonDay; dashboard: Dashbo
   if (!enrolment) {
     return (
       <Gate title="Pick a side to play">
-        <Link href="/join">
-          <Button size="lg">Pick a side</Button>
-        </Link>
+        <ActionButton href="/join">PICK A SIDE</ActionButton>
       </Gate>
     );
   }
 
   if (enrolment.role === "watcher") {
     return (
-      <Gate title="Watchers vote">
-        <Link href="/vote">
-          <Button size="lg">Vote</Button>
-        </Link>
-        <Link href="/feed">
-          <Button variant="quiet">Feed</Button>
-        </Link>
+      <Gate title="You are a watcher">
+        <p className="m-0 font-body text-[16px] leading-6 text-ink-muted">
+          Watchers do not draw dares. You vote on whether other players&rsquo; proof is genuine.
+        </p>
+        <ActionButton href="/vote">VOTE</ActionButton>
+        <ActionButton href="/feed" variant="secondary">
+          FEED
+        </ActionButton>
       </Gate>
     );
   }
@@ -176,9 +190,9 @@ export function OpenOpal({ day, dashboard }: { day: SeasonDay; dashboard: Dashbo
   if (season?.status !== "running" && season?.status !== "open") {
     return (
       <Gate title="The season is over">
-        <Link href="/board">
-          <Button variant="quiet">See the board</Button>
-        </Link>
+        <ActionButton href="/board" variant="secondary">
+          SEE THE BOARD
+        </ActionButton>
       </Gate>
     );
   }
@@ -194,14 +208,21 @@ export function OpenOpal({ day, dashboard }: { day: SeasonDay; dashboard: Dashbo
   );
 }
 
-export function Gate({ title, children }: { title: string; children: ReactNode }) {
+export function Gate({
+  title,
+  tone = "info",
+  children,
+}: {
+  title: string;
+  tone?: "info" | "danger";
+  children: ReactNode;
+}) {
   return (
-    <div className="flex flex-col items-center gap-5 py-6 text-center">
-      <span className="font-pixel text-[11px] uppercase tracking-[0.04em] text-ink-muted">
-        {title}
-      </span>
-      <div className="flex flex-wrap items-center justify-center gap-6">{children}</div>
-    </div>
+    <StepFrame tone={tone}>
+      <div className="flex flex-col gap-4">
+        <h2 className="m-0 font-display text-[28px] uppercase leading-none text-ink">{title}</h2>
+        {children}
+      </div>
+    </StepFrame>
   );
 }
-

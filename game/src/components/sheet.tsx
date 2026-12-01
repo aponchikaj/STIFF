@@ -3,10 +3,14 @@
 /**
  * A sheet: up from the bottom on a phone, a centred panel from `sm`.
  *
- * The one surface for "look closer, then decide" — a reward's details and
+ * The one surface for "look closer, then decide": a reward's details and
  * its buy button, an opal pack and its checkout. Escape, the backdrop and
  * the close button all dismiss it (unless `busy`: money mid-flight is not
  * walked away from by a stray tap), and the page behind does not scroll.
+ *
+ * The panel is solid night with a 2px pixel border. It is stepped only from
+ * `sm`; on a phone it is a flat bottom sheet so the safe area and scrolling
+ * stay simple.
  */
 
 import { AnimatePresence, motion } from "framer-motion";
@@ -54,23 +58,24 @@ export function Sheet({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-void/85 backdrop-blur-sm"
+            transition={{ duration: 0.15 }}
+            className="absolute inset-0 bg-void/90"
             onClick={() => (busy ? undefined : onClose())}
           />
           <motion.div
-            initial={{ y: "100%", opacity: 0.6 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: "100%", opacity: 0 }}
-            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-            className="relative max-h-[92dvh] w-full overflow-y-auto overscroll-contain border-t border-blue-dim bg-surface pb-[env(safe-area-inset-bottom)] sm:max-w-lg sm:border"
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            className="relative max-h-[92dvh] w-full overflow-y-auto overscroll-contain border-t-2 border-surface-3 bg-surface pb-[env(safe-area-inset-bottom)] sm:max-w-lg sm:border-2"
           >
-            <span aria-hidden className="mx-auto mt-2.5 block h-1 w-10 bg-blue-dim sm:hidden" />
+            <span aria-hidden className="mx-auto mt-2.5 block h-1 w-10 bg-surface-3 sm:hidden" />
             <button
               type="button"
               onClick={onClose}
               disabled={busy}
               aria-label="Close"
-              className="absolute right-3 top-3 z-10 p-2 opacity-60 transition-opacity hover:opacity-100 disabled:opacity-20"
+              className="absolute right-1 top-1 z-10 inline-flex min-h-11 min-w-11 items-center justify-center opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-coin focus-visible:shadow-none disabled:opacity-30"
             >
               <Icon name="close" size="sm" />
             </button>

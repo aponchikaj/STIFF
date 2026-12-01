@@ -223,11 +223,11 @@
     font-weight: 700;
   }
 
-  /* Silkscreen's space glyph is nearly a full cell wide, so a phrase in it
-     reads as separate words floating apart. The arcade screens set words
-     close; pull the gap in for both pixel roles. */
-  h1, h2, h3, .font-display, .font-pixel {
-    word-spacing: -0.3em;
+  /* Jersey has one weight: never let the browser fake a bold, which
+     smears the pixel edges. Its space glyph is normal width, so the old
+     Silkscreen word-spacing pull-in is gone. */
+  h1, h2, h3, .font-display, .font-pixel, .font-label {
+    font-synthesis: none;
   }
 
   h1, h2, h3, .font-display, .font-pixel {

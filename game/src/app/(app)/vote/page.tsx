@@ -1,220 +1,481 @@
 "use client";
 
-import { motion } from "framer-motion";
 import Link from "next/link";
-import { Icon } from "@/components/icon";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { PlayerAvatar, useSecondsUntil } from "@/components/feed-task";
+import { Sprite } from "@/components/sprite";
+import { Loading, Screen } from "@/components/ui";
+import type { VotableItem, VoteValue } from "@/lib/api";
+import { useChromeInsets } from "@/lib/reel-state";
 import {
-  Body,
-  Button,
-  Display,
-  Empty,
-  Label,
-  Loading,
-  Rule,
-  Screen,
-} from "@/components/ui";
-import type { VotableItem } from "@/lib/api";
-import { useDashboard, useOpenVotes, useRules, useVote } from "@/lib/queries";
+  useAuthState,
+  useDashboard,
+  useOpenVotes,
+  useRules,
+  useVote,
+} from "@/lib/queries";
 import { cn, formatClock } from "@/lib/utils";
 
 /**
- * `/vote` — how a watcher earns.
+ * `/vote` - the judge's booth.
  *
- * Watchers only, enforced server-side: a player's opinion of another
- * player's hand-in is not evidence, and the coins are the audience's. A
- * player landing here is told why rather than shown an empty list.
- *
- * The design decision that matters: **the tallies are hidden until you
- * have voted.** The API returns them regardless, but showing a running
- * 14–2 before someone decides turns every vote after the first into a
- * popularity echo. Once your vote is in, the split is the interesting part
- * and it appears.
+ * Watchers only (enforced server-side). One hand-in at a time: the proof,
+ * the dare, the window clock, and two thumb-sized buttons at the bottom.
+ * The tallies stay hidden until you have voted, so the first call is your
+ * own and not a popularity echo. Votes can be changed until the window
+ * shuts, so after voting both buttons stay and the other one reads CHANGE.
  */
 export default function VotePage() {
-  const dashboard = useDashboard();
+  const auth = useAuthState();
+  const dashboard = useDashboard({ enabled: auth.isSignedIn });
   const votes = useOpenVotes();
   const rules = useRules();
 
-  const enrolment = dashboard.data?.enrolment;
-
-  if (dashboard.isLoading) {
+  if (auth.isLoading || !auth.isResolved || (auth.isSignedIn && dashboard.isLoading)) {
     return (
-      <Screen width="md">
-        <Loading />
+      <Screen width="sm">
+        <Loading label="OPENING THE BOOTH" />
       </Screen>
     );
   }
 
-  if (enrolment && enrolment.role === "player") {
+  if (!auth.isSignedIn) {
     return (
-      <Screen width="sm" className="flex min-h-[70dvh] flex-col justify-center gap-8">
-        <Empty icon="eye" title="Players do not vote">
-          Your opinion of someone else&rsquo;s hand-in is not evidence. The
-          audience judges; you hand in.
-        </Empty>
-        <div className="flex justify-center">
-          <Link href="/play">
-            <Button size="lg">Back to your task</Button>
-          </Link>
-        </div>
-      </Screen>
+      <Message
+        sprite="char_watcher_idle"
+        title="Sign in to judge"
+        action={{ href: "/login?next=%2Fvote", label: "Sign in" }}
+      >
+        Watchers vote on every hand-in and earn coins for correct calls. Sign
+        in as a watcher to take a booth. You can read the feed without an account.
+      </Message>
+    );
+  }
+
+  const enrolment = dashboard.data?.enrolment;
+  const role = enrolment?.role ?? dashboard.data?.rememberedRole ?? null;
+
+  if (role === "player") {
+    return (
+      <Message
+        sprite="char_player_idle"
+        title="Players do not vote"
+        action={{ href: "/play", label: "Back to your dare" }}
+      >
+        Your opinion of someone else&rsquo;s hand-in is not evidence. The
+        watchers judge; you hand in.
+      </Message>
+    );
+  }
+
+  if (role === null) {
+    return (
+      <Message
+        sprite="char_watcher_idle"
+        title="Not a watcher yet"
+        action={{ href: "/join", label: "Choose your side" }}
+      >
+        Only watchers can vote. Pick the watcher side to take a booth.
+      </Message>
     );
   }
 
   const reward = rules.data?.voting.rewardCoins;
+  const cooldown = rules.data?.voting.cooldownHours;
+  const windowHours = rules.data?.voting.windowHours ?? 3;
+
+  if (votes.isLoading) {
+    return (
+      <Screen width="sm">
+        <Loading label="FINDING OPEN VOTES" />
+      </Screen>
+    );
+  }
+
+  if (votes.isError) {
+    return (
+      <Message
+        sprite="heart_break"
+        title="The booth is dark"
+        action={{ onClick: () => void votes.refetch(), label: "Try again" }}
+      >
+        The open hand-ins did not load. Check your connection, then try again.
+      </Message>
+    );
+  }
+
+  const items = votes.data ?? [];
+
+  if (items.length === 0) {
+    return (
+      <Message
+        sprite="icon_eye"
+        title="Nothing to judge"
+        action={{ href: "/feed", label: "Watch the feed" }}
+      >
+        Voting windows open when hand-ins land and stay open for {windowHours}{" "}
+        hours. Check back soon.
+      </Message>
+    );
+  }
 
   return (
-    <main>
-      <Screen width="md" className="flex flex-col gap-9 py-8">
-        <header className="flex flex-col gap-3">
-          <Label>
-            {reward
-              ? `${reward.min}–${reward.max} coins a vote · ${rules.data?.voting.cooldownHours}h cooldown`
-              : "Judge what came in"}
-          </Label>
-          <Display size="title">Vote</Display>
-          <Body size="sm" className="max-w-md">
-            Did they actually do it? That is the whole question. The window
-            closes {rules.data?.voting.windowHours ?? 3} hours after a
-            hand-in lands.
-          </Body>
-        </header>
+    <Booth
+      items={items}
+      reward={reward ? `${reward.min}-${reward.max}` : null}
+      cooldownHours={cooldown ?? null}
+    />
+  );
+}
 
-        <Rule />
+/* ================================================================ booth */
 
-        {votes.isLoading ? (
-          <Loading label="FINDING OPEN VOTES" />
-        ) : (votes.data?.length ?? 0) === 0 ? (
-          <Empty icon="eye" title="Nothing open right now">
-            Windows open as hand-ins come in. Check back when the clocks run
-            down.
-          </Empty>
-        ) : (
-          <ul className="flex flex-col gap-14">
-            {votes.data?.map((item) => (
-              <VoteCard key={item.id} item={item} />
-            ))}
-          </ul>
-        )}
+function Booth({
+  items,
+  reward,
+  cooldownHours,
+}: {
+  items: VotableItem[];
+  reward: string | null;
+  cooldownHours: number | null;
+}) {
+  const vote = useVote();
+  const insets = useChromeInsets();
+
+  // Which hand-in is on the table. `null` means "the first one left to vote on".
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const [cooldownEnd, setCooldownEnd] = useState<string | null>(null);
+
+  const remaining = useMemo(() => items.filter((i) => i.myVote === null), [items]);
+  const current =
+    items.find((i) => i.id === currentId) ??
+    remaining.find((i) => !skipped.includes(i.id)) ??
+    remaining[0] ??
+    null;
+
+  const cooldownLeft = useSecondsUntil(cooldownEnd);
+  const onCooldown = cooldownLeft !== null && cooldownLeft > 0;
+
+  const next = current
+    ? (remaining.find((i) => i.id !== current.id && !skipped.includes(i.id)) ??
+      remaining.find((i) => i.id !== current.id) ??
+      null)
+    : null;
+
+  function call(value: VoteValue) {
+    if (!current || vote.isPending || current.myVote === value) return;
+    vote.mutate(
+      { attemptId: current.id, value },
+      {
+        onSuccess: (outcome) => {
+          setCurrentId(current.id);
+          if (outcome.cooldownSecondsLeft > 0) {
+            setCooldownEnd(new Date(Date.now() + outcome.cooldownSecondsLeft * 1000).toISOString());
+          }
+        },
+      },
+    );
+  }
+
+  function goNext() {
+    if (!current) return;
+    setSkipped((s) => [...s, current.id]);
+    setCurrentId(next ? next.id : null);
+  }
+
+  // Left / right pick GENUINE / FAKE; Enter on a focused button works natively.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const t = event.target as HTMLElement | null;
+      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+      if (event.key === "ArrowLeft") call("yes");
+      else if (event.key === "ArrowRight") call("no");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  if (!current) {
+    return (
+      <Message
+        sprite="icon_eye"
+        title="Nothing left to judge"
+        action={{ href: "/feed", label: "Watch the feed" }}
+      >
+        You have called every open hand-in. New ones appear as players hand in
+        proof. Your calls can still change until each window shuts.
+      </Message>
+    );
+  }
+
+  const chosen: VoteValue | null =
+    vote.isPending && vote.variables?.attemptId === current.id
+      ? vote.variables.value
+      : current.myVote;
+  const voted = current.myVote !== null;
+  const total = current.yes + current.no;
+  const yesShare = total > 0 ? current.yes / total : 0.5;
+
+  return (
+    <main
+      className="flex min-h-dvh flex-col"
+      // room for the fixed booth bar under the content
+      style={{ paddingBottom: insets.bottom + 168 }}
+    >
+      <Screen width="sm" className="flex flex-col gap-4 py-3">
+        {/* queue + clock */}
+        <div className="flex items-center gap-3">
+          <PlayerAvatar cheater={false} scale={2} />
+          <span className="min-w-0 flex-1 truncate font-pixel text-[14px] uppercase tracking-[0.04em] text-ink">
+            @{current.player.handle}
+          </span>
+          <WindowClock item={current} />
+        </div>
+
+        {/* the proof, untouched, its own aspect ratio */}
+        <div className="border-2 border-surface-3 bg-void">
+          {current.mediaUrl ? (
+            current.kind === "video" ? (
+              <video
+                key={current.id}
+                src={current.mediaUrl}
+                controls
+                playsInline
+                preload="metadata"
+                className="mx-auto block max-h-[52dvh] w-full object-contain"
+              />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={current.id}
+                src={current.mediaUrl}
+                alt={current.caption ?? `Hand-in by ${current.player.handle}`}
+                className="mx-auto block max-h-[52dvh] w-full object-contain"
+              />
+            )
+          ) : (
+            <div className="flex h-48 flex-col items-center justify-center gap-3">
+              <Sprite name="heart_break" frame={0} scale={4} />
+              <p className="font-body text-[16px] text-ink-muted">This proof could not be loaded.</p>
+            </div>
+          )}
+        </div>
+
+        {/* the dare: you cannot judge a hand-in without it */}
+        <div className="flex flex-col gap-1 bg-surface px-3 py-3 frame-step">
+          {current.task ? (
+            <>
+              <p className="font-body text-[18px] font-semibold leading-[24px] text-ink">
+                {current.task.title}
+              </p>
+              <p className="font-body text-[16px] leading-[22px] text-ink-muted">
+                {current.task.brief}
+              </p>
+            </>
+          ) : (
+            <p className="font-body text-[16px] text-ink-muted">
+              This hand-in came in without a dare.
+            </p>
+          )}
+          {current.caption ? (
+            <p className="mt-1 font-body text-[16px] leading-[22px] text-ink">{current.caption}</p>
+          ) : null}
+        </div>
+
+        {/* earning */}
+        <p className="flex items-center gap-2 font-body text-[14px] leading-[20px] text-ink-muted">
+          <Sprite name="coin_spin" scale={2} />
+          {onCooldown ? (
+            <span>
+              Earning paused. Your next paid vote opens in{" "}
+              <span className="tabular-nums text-coin">{formatClock(cooldownLeft ?? 0)}</span>.
+              You can still vote.
+            </span>
+          ) : (
+            <span>
+              Correct calls pay {reward ?? "2-5"} coins
+              {cooldownHours ? `, then a ${cooldownHours}h cooldown` : ""}.
+            </span>
+          )}
+        </p>
+
+        {/* the split, only once your call is in */}
+        {voted ? (
+          <div className="flex flex-col gap-2" aria-live="polite">
+            <p className="font-pixel text-[14px] uppercase tracking-[0.04em] text-ink">
+              You called it {current.myVote === "yes" ? "genuine" : "fake"}
+              <span className="ml-3 text-ink-muted tabular-nums">
+                {current.yes} genuine · {current.no} fake
+              </span>
+            </p>
+            <div className="flex h-2 w-full overflow-hidden bg-surface-2">
+              <div className="bg-good" style={{ width: `${yesShare * 100}%` }} />
+              <div className="flex-1 bg-heart" />
+            </div>
+          </div>
+        ) : null}
+
+        {vote.isError ? (
+          <p role="alert" className="font-body text-[16px] text-heart">
+            Your vote did not go through. The window may have closed. Try again.
+          </p>
+        ) : null}
       </Screen>
+
+      {/* the booth bar */}
+      <div
+        className="fixed inset-x-0 z-30 bg-surface"
+        style={{ bottom: insets.bottom, paddingBottom: "max(8px, env(safe-area-inset-bottom))" }}
+      >
+        <div className="mx-auto flex w-full max-w-md flex-col gap-2 border-t-2 border-surface-3 px-4 pt-3">
+          {voted ? (
+            next ? (
+              <button
+                type="button"
+                onClick={goNext}
+                className="flex min-h-11 items-center justify-center gap-2 bg-pink font-pixel text-[16px] uppercase tracking-[0.04em] text-ink frame-step hover:bg-pink-soft"
+              >
+                Next hand-in ({remaining.length - 1 > 0 ? remaining.length - 1 : 1} left)
+                <span aria-hidden>▶</span>
+              </button>
+            ) : (
+              <Link
+                href="/feed"
+                className="flex min-h-11 items-center justify-center gap-2 bg-surface-2 font-pixel text-[16px] uppercase tracking-[0.04em] text-ink frame-step hover:bg-surface-3"
+              >
+                Queue clear. Watch the feed
+              </Link>
+            )
+          ) : remaining.length > 1 ? (
+            <button
+              type="button"
+              onClick={goNext}
+              className="min-h-11 self-center px-3 font-pixel text-[12px] uppercase tracking-[0.04em] text-ink-muted hover:text-ink"
+            >
+              Skip for now ({remaining.length - 1} more)
+            </button>
+          ) : null}
+
+          <div className="flex gap-3" role="group" aria-label="Your call">
+            <CallButton
+              tone="good"
+              label="Genuine"
+              sprite="fx_approve"
+              state={chosen === "yes" ? "chosen" : voted ? "change" : "open"}
+              busy={vote.isPending && vote.variables?.value === "yes"}
+              onClick={() => call("yes")}
+            />
+            <CallButton
+              tone="fake"
+              label="Fake"
+              sprite="fx_fail"
+              state={chosen === "no" ? "chosen" : voted ? "change" : "open"}
+              busy={vote.isPending && vote.variables?.value === "no"}
+              onClick={() => call("no")}
+            />
+          </div>
+          <p className="hidden text-center font-body text-[12px] text-ink-faint md:block">
+            Left arrow: genuine. Right arrow: fake.
+          </p>
+        </div>
+      </div>
     </main>
   );
 }
 
-function VoteCard({ item }: { item: VotableItem }) {
-  const vote = useVote();
-  const voted = item.myVote !== null;
-  const total = item.yes + item.no;
-  const yesShare = total > 0 ? item.yes / total : 0.5;
-
+function CallButton({
+  tone,
+  label,
+  sprite,
+  state,
+  busy,
+  onClick,
+}: {
+  tone: "good" | "fake";
+  label: string;
+  sprite: "fx_approve" | "fx_fail";
+  state: "open" | "chosen" | "change";
+  busy: boolean;
+  onClick: () => void;
+}) {
   return (
-    <motion.li
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className="flex flex-col gap-5"
-    >
-      {/* the task they were given — you cannot judge a hand-in without it */}
-      {item.task ? (
-        <div className="flex flex-col gap-2.5">
-          <Label>The task</Label>
-          <Display size="sm">{item.task.title}</Display>
-          <Body size="sm">{item.task.brief}</Body>
-        </div>
-      ) : null}
-
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Icon name="profile" size="xs" glow className="shrink-0" />
-          <span className="min-w-0 truncate font-pixel text-[11px] uppercase tracking-[0.04em] text-ink">
-            {item.player.handle}
-          </span>
-        </div>
-        <span
-          className={cn(
-            "shrink-0 font-pixel text-[11px] tabular-nums",
-            item.secondsLeft <= 300 ? "text-caution" : "text-cyan",
-          )}
-        >
-          {formatClock(item.secondsLeft)} left
-        </span>
-      </div>
-
-      {/* the proof */}
-      <div className="scanlines relative overflow-hidden bg-surface">
-        {item.mediaUrl ? (
-          item.kind === "video" ? (
-            <video
-              src={item.mediaUrl}
-              controls
-              playsInline
-              preload="metadata"
-              className="max-h-[60dvh] w-full object-contain"
-            />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={item.mediaUrl}
-              alt={item.caption ?? `Hand-in by ${item.player.handle}`}
-              loading="lazy"
-              className="max-h-[60dvh] w-full object-contain"
-            />
-          )
-        ) : (
-          <div className="flex h-48 items-center justify-center">
-            <Icon name="warning" size="lg" className="opacity-30" />
-          </div>
-        )}
-      </div>
-
-      {item.caption ? <Body size="sm">{item.caption}</Body> : null}
-
-      {/* the call */}
-      {voted ? (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <Label tone={item.myVote === "yes" ? "good" : "heart"}>
-              You said {item.myVote}
-            </Label>
-            <Label tone="faint">
-              {item.yes} yes · {item.no} no
-            </Label>
-          </div>
-
-          {/* The split, only now that it cannot bias the vote. */}
-          <div className="flex h-0.5 w-full overflow-hidden bg-blue-dim/40">
-            <motion.div
-              className="bg-good shadow-[0_0_8px_rgb(47_217_107/0.8)]"
-              initial={{ width: 0 }}
-              animate={{ width: `${yesShare * 100}%` }}
-              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            />
-            <div className="flex-1 bg-heart/70" />
-          </div>
-        </div>
-      ) : (
-        <div className="flex items-center justify-center gap-12 py-2">
-          <Button
-            variant="good"
-            size="lg"
-            marker
-            loading={vote.isPending && vote.variables?.value === "yes"}
-            onClick={() => vote.mutate({ attemptId: item.id, value: "yes" })}
-          >
-            They did it
-          </Button>
-          <Button
-            variant="danger"
-            size="lg"
-            marker={false}
-            loading={vote.isPending && vote.variables?.value === "no"}
-            onClick={() => vote.mutate({ attemptId: item.id, value: "no" })}
-          >
-            They did not
-          </Button>
-        </div>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      aria-pressed={state === "chosen"}
+      className={cn(
+        "flex min-h-16 flex-1 items-center justify-center gap-3 border-2 px-2 font-pixel uppercase tracking-[0.04em] frame-step transition-colors disabled:opacity-60",
+        tone === "good"
+          ? "border-good bg-good text-void hover:bg-good-pale"
+          : "border-heart bg-heart text-ink hover:bg-heart-dim",
+        state === "change" && "opacity-75",
+        state === "chosen" && "outline outline-2 outline-offset-2 outline-ink",
       )}
-    </motion.li>
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center bg-surface">
+        <Sprite name={sprite} frame={0} scale={1} />
+      </span>
+      <span className="flex flex-col items-start leading-none">
+        <span className="text-[20px]">{label}</span>
+        <span className="mt-1 text-[12px]">
+          {state === "chosen" ? "Your call" : state === "change" ? "Change vote" : ""}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function WindowClock({ item }: { item: VotableItem }) {
+  const left = useSecondsUntil(item.votingEndsAt);
+  const secs = left ?? item.secondsLeft;
+  const low = secs <= 300;
+  return (
+    <span
+      className={cn(
+        "inline-flex min-h-7 shrink-0 items-center gap-1.5 border-2 bg-surface px-2 font-pixel text-[14px] tabular-nums frame-step",
+        low ? "border-coin text-coin" : "border-blue text-cyan",
+      )}
+      aria-label={secs > 0 ? `${formatClock(secs)} left to vote` : "Voting closed"}
+    >
+      <Sprite name="icon_clock" scale={1} />
+      {secs > 0 ? formatClock(secs) : "Closed"}
+    </span>
+  );
+}
+
+/* ============================================================== messages */
+
+function Message({
+  sprite,
+  title,
+  children,
+  action,
+}: {
+  sprite: "char_watcher_idle" | "char_player_idle" | "heart_break" | "icon_eye";
+  title: string;
+  children: ReactNode;
+  action: { label: string; href?: string; onClick?: () => void };
+}) {
+  const cls =
+    "inline-flex min-h-14 items-center justify-center bg-pink px-6 font-pixel text-[16px] uppercase tracking-[0.04em] text-ink frame-step hover:bg-pink-soft";
+  return (
+    <main className="flex min-h-[70dvh] items-center">
+      <Screen width="sm" className="flex flex-col items-center gap-5 py-10 text-center">
+        <Sprite name={sprite} frame={0} scale={sprite.startsWith("char_") ? 4 : 5} />
+        <h1 className="font-display text-[28px] uppercase leading-none text-ink">{title}</h1>
+        <p className="max-w-xs font-body text-[16px] leading-[22px] text-ink-muted">{children}</p>
+        {action.href ? (
+          <Link href={action.href} className={cls}>
+            {action.label}
+          </Link>
+        ) : (
+          <button type="button" onClick={action.onClick} className={cls}>
+            {action.label}
+          </button>
+        )}
+      </Screen>
+    </main>
   );
 }

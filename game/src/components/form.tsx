@@ -1,26 +1,21 @@
 "use client";
 
 /**
- * Form controls, borderless.
+ * Form controls on night.
  *
- * A text input with no box is the hardest thing in this system to get
- * right — strip the border and people stop seeing a field at all. Three
- * things put it back without drawing one:
- *
- *   - a **baseline rule** under the text, which is the oldest form
- *     affordance there is and reads as "write here" at a glance;
- *   - that rule **lights up on focus** and the label goes cyan, so the
- *     active field is the brightest thing on the screen;
- *   - the value is set in the **pixel face**, which makes typed text look
- *     like input rather than copy.
+ * Inputs sit on the darkest panel (surface) with a 2px ice border; focus
+ * turns the border pink and adds a ring (a real ring, not glow alone).
+ * Text is Google Sans at 16px or more (so iOS does not zoom), labels sit
+ * above, errors are heart red with an icon and say what to do.
  *
  * Every field is labelled. A placeholder is not a label: it disappears the
- * moment someone types, and on a form asking for a date of birth that is
- * the difference between a filled field and a rejected one.
+ * moment someone types.
  */
 
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { Icon } from "./icon";
+import { Sprite } from "./sprite";
 import { Label } from "./ui";
 
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
@@ -37,10 +32,10 @@ export function Field({ label, hint, error, className, id, ...props }: FieldProp
 
   return (
     <div className="group flex flex-col gap-2">
-      <label htmlFor={fieldId} className="cursor-pointer">
+      <label htmlFor={fieldId} className="w-fit cursor-pointer">
         <Label
-          tone={error ? "heart" : "faint"}
-          className="transition-colors group-focus-within:text-cyan"
+          tone={error ? "heart" : "muted"}
+          className="transition-colors group-focus-within:text-pink-soft"
         >
           {label}
         </Label>
@@ -51,16 +46,16 @@ export function Field({ label, hint, error, className, id, ...props }: FieldProp
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : hint ? hintId : undefined}
         className={cn(
-          "w-full bg-transparent pb-2.5 outline-none",
-          "font-pixel text-[13px] uppercase tracking-[0.04em] text-ink",
-          "placeholder:text-ink-faint/50 placeholder:tracking-[0.1em]",
-          // The rule *is* the field. Focus brightens and thickens it.
-          "border-b transition-all duration-200",
+          "min-h-11 w-full bg-surface px-3 py-2.5 outline-none",
+          "font-body text-[16px] leading-6 text-ink",
+          "placeholder:text-ink-faint",
+          "border-2 transition-colors duration-150",
           error
-            ? "border-danger [box-shadow:0_1px_0_0_rgb(255_59_48/0.5)]"
-            : "border-blue-dim focus:border-cyan focus:[box-shadow:0_1px_0_0_rgb(67_223_255/0.6),0_2px_12px_-2px_rgb(67_223_255/0.5)]",
-          // Browsers draw their own focus ring; ours is the rule.
-          "focus-visible:outline-none focus-visible:shadow-none",
+            ? "border-heart"
+            : "border-blue-deep hover:border-blue focus:border-pink",
+          // The ring is the border plus a 2px pink halo that is not glow.
+          "focus-visible:shadow-[0_0_0_2px_var(--color-pink-dark)]",
+          "disabled:opacity-50",
           className,
         )}
         {...props}
@@ -70,12 +65,13 @@ export function Field({ label, hint, error, className, id, ...props }: FieldProp
         <p
           id={errorId}
           role="alert"
-          className="font-pixel text-[11px] uppercase tracking-[0.04em] text-danger"
+          className="flex items-start gap-2 font-body text-[15px] leading-5 text-heart"
         >
-          {error}
+          <Icon name="warning" size="xs" className="mt-0.5 shrink-0" />
+          <span>{error}</span>
         </p>
       ) : hint ? (
-        <p id={hintId} className="font-body text-[11px] leading-4 text-ink-faint">
+        <p id={hintId} className="font-body text-[14px] leading-5 text-ink-muted">
           {hint}
         </p>
       ) : null}
@@ -84,12 +80,11 @@ export function Field({ label, hint, error, className, id, ...props }: FieldProp
 }
 
 /**
- * A choice between two or three things, as big tappable text.
+ * A choice between two or three things, as big tappable rows.
  *
- * Used for the side-picker and anywhere a radio group would otherwise
- * appear. Rendered as real radios under the hood so arrow keys, labels and
- * form submission all behave — the visual is a `peer-checked` restyle, not
- * a div pretending.
+ * Real radios under the hood so arrow keys, labels and form submission all
+ * behave; the visual is a `peer-checked` restyle. The selected row gets the
+ * pink border and the blinking cursor.
  */
 export function ChoiceGroup<T extends string>({
   name,
@@ -109,7 +104,7 @@ export function ChoiceGroup<T extends string>({
         return (
           <label
             key={option.value}
-            className="group relative cursor-pointer select-none py-5"
+            className="group relative block min-h-11 cursor-pointer select-none"
           >
             <input
               type="radio"
@@ -120,24 +115,24 @@ export function ChoiceGroup<T extends string>({
               className="peer sr-only"
             />
 
-            <div className="flex items-start gap-4">
-              <span
-                aria-hidden
-                className={cn(
-                  "mt-1 w-4 shrink-0 font-pixel text-[14px] transition-all duration-200",
-                  checked
-                    ? "translate-x-0 text-cyan opacity-100 [text-shadow:var(--glow-cyan)]"
-                    : "-translate-x-1 text-cyan opacity-0 group-hover:translate-x-0 group-hover:opacity-50",
-                )}
-              >
-                ▶
+            <div
+              className={cn(
+                "flex items-start gap-3 border-2 px-4 py-4 transition-colors duration-150",
+                "peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-coin",
+                checked
+                  ? "border-pink bg-surface-2"
+                  : "border-surface-3 bg-surface group-hover:border-blue-deep",
+              )}
+            >
+              <span aria-hidden className="mt-1 flex w-4 shrink-0 justify-center">
+                {checked ? <Sprite name="ui_cursor" scale={2} /> : null}
               </span>
 
               {option.icon ? (
                 <span
                   className={cn(
-                    "shrink-0 transition-opacity duration-200",
-                    checked ? "opacity-100" : "opacity-35 group-hover:opacity-70",
+                    "shrink-0 transition-opacity duration-150",
+                    checked ? "opacity-100" : "opacity-60 group-hover:opacity-90",
                   )}
                 >
                   {option.icon}
@@ -147,21 +142,14 @@ export function ChoiceGroup<T extends string>({
               <span className="flex min-w-0 flex-col gap-1.5">
                 <span
                   className={cn(
-                    "font-pixel text-[16px] uppercase tracking-[0.04em] transition-all duration-200",
-                    checked
-                      ? "text-ink [text-shadow:var(--glow-cyan)]"
-                      : "text-ink-faint group-hover:text-ink-muted",
+                    "font-pixel text-[22px] uppercase leading-6 tracking-[0.06em]",
+                    checked ? "text-pink-soft" : "text-ink",
                   )}
                 >
                   {option.label}
                 </span>
                 {option.description ? (
-                  <span
-                    className={cn(
-                      "font-body text-body-sm leading-[18px] transition-colors duration-200",
-                      checked ? "text-ink-muted" : "text-ink-faint",
-                    )}
-                  >
+                  <span className="font-body text-[16px] leading-6 text-ink-muted">
                     {option.description}
                   </span>
                 ) : null}

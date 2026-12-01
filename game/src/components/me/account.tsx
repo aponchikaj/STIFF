@@ -10,7 +10,6 @@
  * answer comes before the round trip, and the server's word wins after.
  */
 
-import { AnimatePresence, motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Field } from "@/components/form";
@@ -35,12 +34,11 @@ export function Account({ user, handle }: { user: SafeUser; handle: string | nul
   const toggle = (row: Exclude<Open, null>) => setOpen((o) => (o === row ? null : row));
 
   return (
-    <Card tone="quiet" delay={0.36}>
+    <Card>
       <div className="flex flex-col">
-        <div className="flex items-center gap-2.5 px-5 pb-2 pt-5 sm:px-6">
-          <Icon name="settings" size="sm" />
-          <span className="font-pixel text-[11px] uppercase tracking-[0.04em] text-ink">Account</span>
-        </div>
+        <h2 className="px-3 pb-2 pt-3 font-display text-[28px] uppercase leading-none text-ink">
+          Account
+        </h2>
 
         <Row
           label="Sign-in name"
@@ -98,48 +96,35 @@ function Row({
   children: ReactNode;
 }) {
   return (
-    <div className="border-t border-blue-dim/30">
+    <div className="border-t-2 border-surface-3">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-surface-3/60 sm:px-6"
+        className="flex min-h-14 w-full items-center gap-4 px-3 py-3 text-left transition-colors hover:bg-surface-3"
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="font-pixel text-[10px] uppercase tracking-[0.04em] text-ink-faint">{label}</span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="font-label text-[14px] leading-4 text-ink-muted">{label}</span>
           <span
             className={cn(
-              "truncate font-body text-[15px]",
+              "truncate font-body text-[16px] leading-[22px]",
               valueTone === "caution" ? "text-caution" : "text-ink",
             )}
           >
             {value}
           </span>
         </span>
-        <span className="font-pixel text-[9px] uppercase tracking-[0.04em] text-blue">
+        <span className="font-pixel text-[18px] uppercase tracking-[0.04em] text-opal">
           {open ? "Close" : "Change"}
         </span>
       </button>
-      <AnimatePresence initial={false}>
-        {open ? (
-          <motion.div
-            key="form"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="overflow-hidden"
-          >
-            <div className="px-5 pb-6 pt-1 sm:px-6">{children}</div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      {open ? <div className="px-3 pb-5 pt-1">{children}</div> : null}
     </div>
   );
 }
 
 /** A plain-text field: the shared Field is pixel-uppercase, wrong for an address. */
-const PLAIN = "font-body text-[15px] normal-case tracking-normal";
+const PLAIN = "!font-body !text-[16px] !normal-case !tracking-normal";
 
 /* ================================================================ forms */
 
@@ -353,11 +338,11 @@ function SignOut() {
   const [confirming, setConfirming] = useState(false);
 
   return (
-    <div className="border-t border-blue-dim/30 px-5 py-4 sm:px-6">
+    <div className="border-t-2 border-surface-3 px-3 py-2">
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="font-pixel text-[10px] uppercase tracking-[0.04em] text-heart transition-[text-shadow] hover:[text-shadow:var(--glow-heart)]"
+        className="min-h-11 font-pixel text-[18px] uppercase tracking-[0.04em] text-heart underline-offset-4 hover:underline"
       >
         Sign out
       </button>

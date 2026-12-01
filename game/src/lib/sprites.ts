@@ -24,6 +24,8 @@ type AtlasName = (typeof atlas.assets)[number]["name"];
 
 export type SpriteName =
   | "bg_sky"
+  | "bg_sky_fill"
+  | "bg_hills_fill"
   | "bg_hills"
   | "bg_houses"
   | "bg_bridge"

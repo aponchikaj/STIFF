@@ -1,508 +1,291 @@
 "use client";
 
 /**
- * The opal, its chains and its lock.
+ * The pixel pieces the play screens share: the opal sprite in its three
+ * states, a padlock and a chain drawn on the pixel grid, the stepped panel
+ * frame, the action button and the heart row.
  *
- * The stone is the brand's own opal glyph — the pixel gem from the icon
- * sheet, the same mark that stands for the currency — so the thing a player
- * unlocks is recognisably *the* opal and not a stock diamond. Everything
- * that has to move on its own is drawn in SVG around it: two chains that
- * each snap into two halves, a padlock that rattles and drops, the flash,
- * the rays, the shards of light the stone throws when it opens.
- *
- * Three layers, back to front: light (halo, rays) · the stone · iron and
- * effects (chains, lock, sparkles, shards, flash). One `useAnimate` scope
- * spans all three, so a ceremony can move any of them by `data-*` name.
- *
- * Four ceremonies, each an awaited sequence:
- *
- *   rattle  — a locked or closed opal was pressed. Chains shake, the lock
- *             swings, the stone shudders, and nothing opens.
- *   unseal  — the opal's hour came. The lock fights, then drops; the chains
- *             snap and fly; the stone takes its colour back.
- *   open    — the stone gathers, bursts — rays, shards, a white-out — and
- *             settles, lit and floating.
- *   seal    — played by itself when an open opal closes on screen: the
- *             chains slam back on and the light goes out.
- *
- * Reduced motion keeps every outcome and drops the movement.
+ * Everything here is flat and solid. Glow sits on a parent, the clipped
+ * corners on a child (`clip-path` would cut a glow off the same element).
  */
 
-import { motion, useAnimate, useReducedMotion } from "framer-motion";
-import { forwardRef, useEffect, useImperativeHandle, useRef, type Ref } from "react";
-import { Icon } from "@/components/icon";
-import type { OpalState } from "@/lib/api";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Sprite } from "@/components/sprite";
+import type { OpalState, SeasonDay } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-/* ------------------------------------------------------------- geometry */
+/* ================================================================ frames */
 
-/** The drawing box. The stone fills 84% of its height. */
-const W = 200;
-const H = 220;
-const CENTER = { x: 100, y: 112 } as const;
+type FrameTone = "plain" | "pink" | "danger" | "info" | "dim";
 
-/** Server and browser must print the same transform — round, don't trust floats. */
-const r2 = (n: number) => Math.round(n * 100) / 100;
+const EDGE: Record<FrameTone, string> = {
+  plain: "bg-surface-3",
+  pink: "bg-pink",
+  danger: "bg-heart",
+  info: "bg-blue-deep",
+  dim: "bg-surface-2",
+};
 
-/** Links along a line from `a` to `b`, alternating face-on and edge-on. */
-function chainLinks(a: [number, number], b: [number, number], count: number) {
-  const angle = r2((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI);
-  return Array.from({ length: count }, (_, i) => {
-    const t = (i + 0.5) / count;
-    return {
-      x: r2(a[0] + (b[0] - a[0]) * t),
-      y: r2(a[1] + (b[1] - a[1]) * t),
-      angle,
-      face: i % 2 === 0,
-    };
-  });
-}
+const GLOW: Record<FrameTone, string> = {
+  plain: "",
+  pink: "[filter:drop-shadow(0_0_6px_var(--color-pink-deep))]",
+  danger: "[filter:drop-shadow(0_0_6px_var(--color-heart-dim))]",
+  info: "",
+  dim: "",
+};
 
-const LINKS = 12;
-/** Corner to corner, crossing on the lock. */
-const CHAIN_A = chainLinks([14, 30], [186, 196], LINKS);
-const CHAIN_B = chainLinks([186, 30], [14, 196], LINKS);
-
-/** Shards of light thrown when the stone opens: 16 squares, all directions. */
-const SHARDS = Array.from({ length: 16 }, (_, i) => {
-  const angle = (i / 16) * Math.PI * 2 + (i % 2 ? 0.18 : 0);
-  const reach = i % 3 === 0 ? 108 : i % 3 === 1 ? 84 : 66;
-  return {
-    id: i,
-    x: r2(Math.cos(angle) * reach),
-    y: r2(Math.sin(angle) * reach),
-    size: i % 4 === 0 ? 6 : 4,
-    fill: i % 5 === 0 ? "#ffffff" : i % 2 ? "#a8f8ff" : "#a8f8ff",
-  };
-});
-
-/** Four-point sparkles that glint on a lit stone, out of step. */
-const SPARKLES = [
-  { x: 64, y: 70, s: 1, delay: 0 },
-  { x: 140, y: 150, s: 0.8, delay: 1.1 },
-  { x: 128, y: 58, s: 0.6, delay: 2.2 },
-];
-
-/* ---------------------------------------------------------------- props */
-
-export interface OpalArtHandle {
-  rattle: () => Promise<void>;
-  unseal: () => Promise<void>;
-  open: () => Promise<void>;
-}
-
-interface OpalArtProps {
-  state: OpalState;
-  /** The chains are already gone (this device watched them break). */
-  unsealed: boolean;
-  /** This device has opened it: lit and floating. */
-  opened: boolean;
-  /** Lit, shut, and waiting for a press: the stone breathes. */
-  inviting?: boolean;
+/** A solid panel with stepped corners and a 2px edge in the tone's colour. */
+export function StepFrame({
+  tone = "plain",
+  className,
+  innerClassName,
+  children,
+}: {
+  tone?: FrameTone;
   className?: string;
-}
-
-const EASE_OUT = [0.16, 1, 0.3, 1] as const;
-
-/**
- * The drawing. Imperative on purpose: the ceremonies are events, not
- * states — "the chains just broke" is something that *happens*, once — so
- * the parent calls `rattle`, `unseal` and `open` and awaits them.
- */
-export const OpalArt = forwardRef(function OpalArt(
-  { state, unsealed, opened, inviting = false, className }: OpalArtProps,
-  ref: Ref<OpalArtHandle>,
-) {
-  const [scope, animate] = useAnimate();
-  const reduce = useReducedMotion();
-
-  const chained = state !== "open" || !unsealed;
-  const lit = state === "open" && unsealed;
-  const closed = state === "closed";
-
-  /* ------------------------------------------------- seal, by itself */
-
-  // An open opal that closes while it is on screen gets its chains back
-  // with a slam, not a cut. Only on that transition — a page that loads on
-  // a closed opal just shows it closed.
-  const previous = useRef(state);
-  useEffect(() => {
-    const was = previous.current;
-    previous.current = state;
-    if (was !== "open" || state !== "closed" || reduce) return;
-    void (async () => {
-      await animate(
-        "[data-chains]",
-        { opacity: [0, 1], scale: [1.5, 1] },
-        { duration: 0.32, ease: [0.55, 0, 1, 0.45] },
-      );
-      await animate("[data-gem]", { y: [0, 4, 0] }, { duration: 0.25 });
-    })();
-  }, [state, animate, reduce]);
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      async rattle() {
-        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-          navigator.vibrate?.([24, 40, 24]);
-        }
-        if (reduce) {
-          await animate("[data-chains]", { opacity: [1, 0.4, 1] }, { duration: 0.3 });
-          return;
-        }
-        await Promise.all([
-          animate(
-            "[data-chains]",
-            { x: [0, -8, 8, -6, 6, -3, 3, 0] },
-            { duration: 0.5, ease: "easeOut" },
-          ),
-          animate(
-            "[data-lock]",
-            { rotate: [0, -16, 14, -10, 8, -4, 0] },
-            { duration: 0.6, ease: "easeOut" },
-          ),
-          animate(
-            "[data-gem]",
-            { x: [0, -4, 4, -2, 2, 0] },
-            { duration: 0.42, ease: "easeOut" },
-          ),
-          // A red pulse on the lock's rim: "no".
-          animate("[data-deny]", { opacity: [0, 0.9, 0] }, { duration: 0.5 }),
-        ]);
-      },
-
-      async unseal() {
-        if (reduce) {
-          await Promise.all([
-            animate("[data-chains]", { opacity: 0 }, { duration: 0.4 }),
-            animate("[data-gem]", { filter: LIT }, { duration: 0.4 }),
-          ]);
-          return;
-        }
-        const fly = { duration: 0.75, ease: [0.4, 0, 0.6, 1] as const };
-        // The lock fights first, so the break reads as forced, not faded.
-        await animate(
-          "[data-lock]",
-          { rotate: [0, -12, 12, -12, 12, -6, 0], y: [0, -3, 0, -3, 0] },
-          { duration: 0.7 },
-        );
-        // The shackle springs.
-        await animate("[data-shackle]", { y: -9 }, { duration: 0.14, ease: EASE_OUT });
-        await Promise.all([
-          animate(
-            "[data-flash]",
-            { opacity: [0, 0.95, 0], scale: [0.2, 1.7] },
-            { duration: 0.55, ease: "easeOut" },
-          ),
-          animate(
-            "[data-lock]",
-            { y: 120, rotate: 38, opacity: 0 },
-            { duration: 0.75, ease: [0.55, 0, 0.8, 0.2] },
-          ),
-          animate("[data-chain='a1']", { x: -80, y: -70, rotate: -28, opacity: 0 }, fly),
-          animate("[data-chain='a2']", { x: 80, y: 70, rotate: 22, opacity: 0 }, fly),
-          animate("[data-chain='b1']", { x: 80, y: -70, rotate: 28, opacity: 0 }, fly),
-          animate("[data-chain='b2']", { x: -80, y: 70, rotate: -22, opacity: 0 }, fly),
-          animate(
-            "[data-gem]",
-            { filter: LIT, scale: [1, 1.08, 1] },
-            { duration: 0.9, delay: 0.15, ease: EASE_OUT },
-          ),
-          animate("[data-halo]", { opacity: [0, 1, 0.55] }, { duration: 1, delay: 0.15 }),
-        ]);
-      },
-
-      async open() {
-        if (reduce) {
-          await animate("[data-flash]", { opacity: [0, 1, 0] }, { duration: 0.5 });
-          return;
-        }
-        // Gather — the stone pulls in and heats up…
-        await animate(
-          "[data-gem]",
-          { scale: 0.86, filter: HOT },
-          { duration: 0.32, ease: [0.4, 0, 1, 1] },
-        );
-        // …burst: white-out, rays, shards, the stone lifts.
-        await Promise.all([
-          animate("[data-gem]", { scale: 1.22, y: -10 }, { duration: 0.42, ease: EASE_OUT }),
-          animate(
-            "[data-rays]",
-            { opacity: [0, 1, 0], rotate: [0, 45], scale: [0.4, 1.6] },
-            { duration: 1.2, ease: "easeOut" },
-          ),
-          animate(
-            "[data-flash]",
-            { opacity: [0, 1, 0], scale: [0.3, 2.6] },
-            { duration: 0.85, ease: "easeOut" },
-          ),
-          animate("[data-ring]", { opacity: [0.9, 0], scale: [0.3, 2.2] }, {
-            duration: 0.9,
-            ease: "easeOut",
-          }),
-          ...SHARDS.map((s) =>
-            animate(
-              `[data-shard='${s.id}']`,
-              { x: [0, s.x], y: [0, s.y], opacity: [1, 1, 0], rotate: [0, 180] },
-              { duration: 0.9 + (s.id % 3) * 0.12, ease: EASE_OUT },
-            ),
-          ),
-        ]);
-        // …and settles, lit.
-        await Promise.all([
-          animate(
-            "[data-gem]",
-            { scale: 1, y: 0, filter: LIT },
-            { duration: 0.6, ease: EASE_OUT },
-          ),
-          animate("[data-halo]", { opacity: 1 }, { duration: 0.6 }),
-        ]);
-      },
-    }),
-    [animate, reduce],
-  );
-
-  const resting = lit ? LIT : closed ? DEAD : LOCKED;
-
+  innerClassName?: string;
+  children: ReactNode;
+}) {
   return (
-    <div ref={scope} className={cn("relative", className)}>
-      {/* ---------------------------------------------------- light */}
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="absolute inset-0 block size-full overflow-visible"
-        aria-hidden
-      >
-        <defs>
-          <radialGradient id="opal-halo" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#a8f8ff" stopOpacity="0.5" />
-            <stop offset="45%" stopColor="#43dfff" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#43dfff" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        <motion.circle
-          data-halo
-          cx={CENTER.x}
-          cy={CENTER.y}
-          r={98}
-          fill="url(#opal-halo)"
-          initial={false}
-          animate={{
-            opacity: !lit ? 0 : opened ? 1 : inviting && !reduce ? [0.3, 0.95, 0.3] : 0.55,
-          }}
-          transition={
-            inviting && !reduce
-              ? { duration: 1.8, repeat: Infinity, ease: "easeInOut" }
-              : { duration: 0.6 }
-          }
-        />
-
-        {/* rays — only ever seen in the burst */}
-        <g data-rays opacity={0} style={{ transformOrigin: `${CENTER.x}px ${CENTER.y}px` }}>
-          {Array.from({ length: 12 }, (_, i) => (
-            <rect
-              key={i}
-              x={98}
-              y={-14}
-              width={4}
-              height={74}
-              fill="#e6fdff"
-              opacity={i % 2 ? 0.45 : 0.9}
-              transform={`rotate(${i * 30} ${CENTER.x} ${CENTER.y})`}
-            />
-          ))}
-        </g>
-      </svg>
-
-      {/* ---------------------------------------------------- the stone */}
-      {/* A plain element, not a `motion` one with an `animate` prop: the
-          ceremonies drive this filter imperatively, and a declarative tween
-          on the same value cancels theirs mid-flight — leaving its promise
-          unsettled and the ceremony stuck. React writes `resting` only when
-          it changes, which is always after the ceremony that changed it. */}
-      <div
-        data-gem
-        className="absolute inset-x-0 top-[4%] flex h-[84%] justify-center"
-        style={{ transformOrigin: "50% 55%", filter: resting }}
-      >
-        <div className={cn("h-full", lit && opened && "animate-float")}>
-          {/* The invitation: a slow swell, so a shut stone reads as pressable. */}
-          <motion.div
-            className="h-full"
-            animate={
-              inviting && !reduce ? { scale: [1, 1.045, 1] } : { scale: 1 }
-            }
-            transition={
-              inviting && !reduce
-                ? { duration: 1.8, repeat: Infinity, ease: "easeInOut" }
-                : { duration: 0.3 }
-            }
-          >
-            <Icon name="opal" size={192} priority className="h-full w-auto" />
-          </motion.div>
-        </div>
+    <div className={cn("w-full", GLOW[tone], className)}>
+      <div className={cn("frame-step p-0.5", EDGE[tone])}>
+        <div className={cn("frame-step bg-surface p-4", innerClassName)}>{children}</div>
       </div>
-
-      {/* ---------------------------------------------- iron and effects */}
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="absolute inset-0 block size-full overflow-visible"
-        aria-hidden
-      >
-        <defs>
-          <radialGradient id="opal-flash" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-            <stop offset="40%" stopColor="#a8f8ff" stopOpacity="0.8" />
-            <stop offset="100%" stopColor="#a8f8ff" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        {/* glints on a lit stone */}
-        {lit
-          ? SPARKLES.map((s, i) => (
-              <motion.path
-                key={i}
-                d="M0 -9 L2 -2 L9 0 L2 2 L0 9 L-2 2 L-9 0 L-2 -2 Z"
-                fill="#ffffff"
-                transform={`translate(${s.x} ${s.y}) scale(${s.s})`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: [0, 1, 0] }}
-                transition={{
-                  duration: 1.6,
-                  repeat: Infinity,
-                  repeatDelay: 2.4,
-                  delay: s.delay,
-                  ease: "easeInOut",
-                }}
-              />
-            ))
-          : null}
-
-        {/* the shockwave ring and shards of the burst */}
-        <circle
-          data-ring
-          cx={CENTER.x}
-          cy={CENTER.y}
-          r={44}
-          fill="none"
-          stroke="#a8f8ff"
-          strokeWidth={3}
-          opacity={0}
-          style={{ transformOrigin: `${CENTER.x}px ${CENTER.y}px` }}
-        />
-        <g transform={`translate(${CENTER.x} ${CENTER.y})`} shapeRendering="crispEdges">
-          {SHARDS.map((s) => (
-            <rect
-              key={s.id}
-              data-shard={s.id}
-              x={-s.size / 2}
-              y={-s.size / 2}
-              width={s.size}
-              height={s.size}
-              fill={s.fill}
-              opacity={0}
-            />
-          ))}
-        </g>
-
-        {chained ? (
-          <g
-            data-chains
-            shapeRendering="crispEdges"
-            style={{ transformOrigin: `${CENTER.x}px ${CENTER.y}px` }}
-          >
-            <Chain id="a1" links={CHAIN_A.slice(0, LINKS / 2)} closed={closed} />
-            <Chain id="a2" links={CHAIN_A.slice(LINKS / 2)} closed={closed} />
-            <Chain id="b1" links={CHAIN_B.slice(0, LINKS / 2)} closed={closed} />
-            <Chain id="b2" links={CHAIN_B.slice(LINKS / 2)} closed={closed} />
-            <Padlock closed={closed} />
-          </g>
-        ) : null}
-
-        {/* the flash every ceremony shares */}
-        <circle
-          data-flash
-          cx={CENTER.x}
-          cy={CENTER.y}
-          r={70}
-          fill="url(#opal-flash)"
-          opacity={0}
-          style={{ transformOrigin: `${CENTER.x}px ${CENTER.y}px` }}
-        />
-      </svg>
     </div>
   );
-});
+}
 
-/* The stone's three looks, as CSS filters on the glyph. */
-const LIT = "grayscale(0) brightness(1)";
-const HOT = "grayscale(0) brightness(1.9)";
-const LOCKED = "grayscale(0.85) brightness(0.55)";
-const DEAD = "grayscale(1) brightness(0.3)";
+/* ================================================================ button */
 
-/* ------------------------------------------------------------- chain */
-
-function Chain({
-  id,
-  links,
-  closed,
+/**
+ * The play screens' action button. Pink is the one action on a screen;
+ * `secondary` is the quiet answer beside it; `danger` is the costly one.
+ * Always at least 48px tall.
+ */
+export function ActionButton({
+  variant = "primary",
+  href,
+  onClick,
+  disabled = false,
+  loading = false,
+  loadingLabel = "WORKING",
+  children,
+  note,
+  className,
 }: {
-  id: string;
-  links: ReturnType<typeof chainLinks>;
-  closed: boolean;
+  variant?: "primary" | "secondary" | "danger";
+  href?: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+  loadingLabel?: string;
+  children: ReactNode;
+  /** A short line under the label: what pressing it does. */
+  note?: string;
+  className?: string;
 }) {
-  const steel = closed ? "#5d6b78" : "#8ba3b8";
-  const shine = closed ? "#7f8d99" : "#d7e4ee";
-  return (
-    <g data-chain={id}>
-      {links.map((l, i) =>
-        l.face ? (
-          <g key={i} transform={`translate(${l.x} ${l.y}) rotate(${l.angle})`}>
-            {/* a face-on link: an open rectangle, lit along the top */}
-            <rect x={-9} y={-6} width={18} height={12} fill="none" stroke="#0a1016" strokeWidth={5} />
-            <rect x={-9} y={-6} width={18} height={12} fill="none" stroke={steel} strokeWidth={3} />
-            <rect x={-7} y={-6} width={10} height={1.5} fill={shine} />
-          </g>
-        ) : (
-          <g key={i} transform={`translate(${l.x} ${l.y}) rotate(${l.angle})`}>
-            {/* an edge-on link: a solid bar through its neighbours */}
-            <rect x={-8} y={-2.5} width={16} height={5} fill="#0a1016" />
-            <rect x={-7} y={-1.5} width={14} height={3} fill={steel} />
-            <rect x={-6} y={-1.5} width={8} height={1} fill={shine} />
-          </g>
-        ),
+  const primary = variant === "primary";
+  const inert = disabled || loading;
+
+  const root = cn(
+    "group relative block w-full select-none text-center font-pixel uppercase tracking-[0.04em]",
+    "transition-transform duration-100 active:translate-y-px",
+    "outline-offset-2 focus-visible:outline-2 focus-visible:outline-opal",
+    primary && "[filter:drop-shadow(0_0_8px_var(--color-pink-deep))]",
+    disabled && "pointer-events-none opacity-40",
+    loading && "pointer-events-none",
+    className,
+  );
+
+  const body = (
+    <span
+      className={cn(
+        "frame-step block p-0.5",
+        primary ? "bg-pink-soft" : variant === "danger" ? "bg-heart" : "bg-blue",
       )}
-    </g>
+    >
+      <span
+        className={cn(
+          "frame-step flex min-h-12 flex-col items-center justify-center gap-0.5 px-4 py-2",
+          primary
+            ? "bg-pink text-void group-hover:bg-pink-soft"
+            : "bg-surface text-ink group-hover:bg-surface-2",
+        )}
+      >
+        <span className={cn(primary ? "text-[22px]" : "text-[18px]", "leading-6")}>
+          {loading ? (
+            <>
+              {loadingLabel}
+              <span className="animate-[blink_0.7s_steps(2,end)_infinite]"> ▮</span>
+            </>
+          ) : (
+            children
+          )}
+        </span>
+        {note ? (
+          <span
+            className={cn(
+              "font-body text-[14px] normal-case leading-[18px] tracking-normal",
+              primary ? "text-void" : "text-ink-muted",
+            )}
+          >
+            {note}
+          </span>
+        ) : null}
+      </span>
+    </span>
   );
-}
 
-/* ------------------------------------------------------------ padlock */
-
-function Padlock({ closed }: { closed: boolean }) {
-  const body = closed ? "#4a5560" : "#6f8496";
-  const rim = closed ? "#ff4d5e" : "#a8f8ff";
+  if (href && !inert) {
+    return (
+      <Link href={href} className={root}>
+        {body}
+      </Link>
+    );
+  }
   return (
-    <g data-lock style={{ transformOrigin: "100px 104px" }}>
-      {/* shackle: a squared arch, two legs and a bar */}
-      <g data-shackle>
-        <rect x={86} y={98} width={5} height={18} fill="#0a1016" />
-        <rect x={109} y={98} width={5} height={18} fill="#0a1016" />
-        <rect x={86} y={94} width={28} height={6} fill="#0a1016" />
-        <rect x={87} y={99} width={3} height={16} fill="#c8d6e2" />
-        <rect x={110} y={99} width={3} height={16} fill="#c8d6e2" />
-        <rect x={87} y={95} width={26} height={4} fill="#c8d6e2" />
-      </g>
-      {/* body */}
-      <rect x={80} y={113} width={40} height={32} fill="#0a1016" />
-      <rect x={82} y={115} width={36} height={28} fill={body} />
-      <rect x={82} y={115} width={36} height={3} fill={rim} opacity={0.85} />
-      <rect x={82} y={140} width={36} height={3} fill="#0a1016" opacity={0.5} />
-      {/* the refusal: the face flushes red for a beat */}
-      <rect data-deny x={82} y={115} width={36} height={28} fill="#ff4d5e" opacity={0} />
-      {/* keyhole */}
-      <rect x={97} y={123} width={6} height={6} fill="#05080b" />
-      <rect x={98.5} y={128} width={3} height={8} fill="#05080b" />
-    </g>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={inert}
+      aria-busy={loading || undefined}
+      className={root}
+    >
+      {body}
+    </button>
   );
 }
+
+/* ================================================================ hearts */
+
+/** Hearts as sprites: full for the ones left, empty for the ones lost. */
+export function HeartsRow({
+  remaining,
+  total = 3,
+  scale = 2,
+}: {
+  remaining: number;
+  total?: number;
+  scale?: number;
+}) {
+  const left = Math.min(Math.max(0, remaining), total);
+  return (
+    <span
+      role="img"
+      aria-label={`${left} of ${total} hearts`}
+      className="inline-flex items-center gap-1"
+    >
+      {Array.from({ length: total }, (_, i) => (
+        <Sprite key={i} name={i < left ? "heart_full" : "heart_empty"} scale={scale} />
+      ))}
+    </span>
+  );
+}
+
+/* ================================================================ padlock */
+
+/** A padlock on a 10 x 12 pixel grid. Colour comes from `currentColor`. */
+export function PixelPadlock({ scale = 3, className }: { scale?: number; className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      width={10 * scale}
+      height={12 * scale}
+      viewBox="0 0 10 12"
+      shapeRendering="crispEdges"
+      className={cn("block", className)}
+    >
+      <rect x="3" y="0" width="4" height="2" fill="currentColor" />
+      <rect x="2" y="1" width="2" height="5" fill="currentColor" />
+      <rect x="6" y="1" width="2" height="5" fill="currentColor" />
+      <rect x="0" y="5" width="10" height="7" fill="currentColor" />
+      <rect x="4" y="7" width="2" height="2" className="fill-surface" />
+      <rect x="4" y="9" width="2" height="1" className="fill-surface" />
+    </svg>
+  );
+}
+
+/** A short chain of five links, for an opal that is not open yet. */
+export function PixelChain({ scale = 4, className }: { scale?: number; className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      width={21 * scale}
+      height={5 * scale}
+      viewBox="0 0 21 5"
+      shapeRendering="crispEdges"
+      className={cn("block", className)}
+    >
+      {[0, 4, 8, 12, 16].map((x) => (
+        <rect
+          key={x}
+          x={x + 0.5}
+          y="0.5"
+          width="4"
+          height="4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1"
+        />
+      ))}
+    </svg>
+  );
+}
+
+/* ================================================================== opal */
+
+/**
+ * One opal in its state.
+ *
+ *   open    the spinning stone
+ *   locked  frame 0, dimmed, chained and padlocked
+ *   closed  frame 0, dimmer still, padlocked, no chain: it is over
+ */
+export function OpalStageArt({
+  state,
+  scale = 3,
+  className,
+}: {
+  state: OpalState;
+  scale?: number;
+  className?: string;
+}) {
+  const open = state === "open";
+  return (
+    <span
+      aria-hidden
+      className={cn("relative inline-flex shrink-0 items-center justify-center", className)}
+      style={{ width: 24 * scale, height: 24 * scale }}
+    >
+      <Sprite
+        name="opal_spin"
+        scale={scale}
+        frame={open ? undefined : 0}
+        className={cn(state === "locked" && "opacity-50", state === "closed" && "opacity-25")}
+      />
+      {state === "locked" ? (
+        <>
+          <span className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center text-blue">
+            <PixelChain scale={Math.max(1, scale - 1)} />
+          </span>
+          <span className="absolute -bottom-1 -right-1 text-blue">
+            <PixelPadlock scale={Math.max(2, scale - 1)} />
+          </span>
+        </>
+      ) : null}
+      {state === "closed" ? (
+        <span className="absolute inset-0 flex items-center justify-center text-ink-faint">
+          <PixelPadlock scale={Math.max(2, scale - 1)} />
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** What each opal's number means, in plain words. */
+export const TIER_LINE: Record<SeasonDay, string> = {
+  1: "Easy dares",
+  2: "Medium dares",
+  3: "Hard dares",
+};

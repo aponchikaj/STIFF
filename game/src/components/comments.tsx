@@ -48,7 +48,7 @@ export function CommentThread({
       {comments.isLoading ? (
         <Loading label="READING" />
       ) : (comments.data?.length ?? 0) === 0 ? (
-        <Body size="sm" className="py-4 text-ink-faint">
+        <Body size="sm" className="py-4">
           Nothing said yet. Be the first.
         </Body>
       ) : (
@@ -81,7 +81,7 @@ function CommentComposer({
       <button
         type="button"
         onClick={() => router.push(`/login?next=${encodeURIComponent(returnTo)}`)}
-        className="py-3 text-left font-pixel text-caption uppercase tracking-[0.04em] text-ink-faint transition-colors hover:text-cyan"
+        className="min-h-11 w-fit py-2 text-left font-pixel text-[18px] uppercase tracking-[0.06em] text-blue transition-colors hover:text-cyan focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-coin focus-visible:shadow-none"
       >
         Sign in to say something
       </button>
@@ -100,15 +100,15 @@ function CommentComposer({
         add.mutate(trimmed, { onSuccess: () => setBody("") });
       }}
     >
-      <div className="flex items-end gap-4">
+      <div className="flex items-stretch gap-3">
         <input
           value={body}
           onChange={(event) => setBody(event.target.value)}
           maxLength={500}
           autoFocus={autoFocus}
           aria-label="Your comment"
-          placeholder="SAY SOMETHING"
-          className="flex-1 border-b border-blue-dim bg-transparent pb-2.5 font-pixel text-[11px] uppercase tracking-[0.04em] text-ink outline-none transition-all placeholder:text-ink-faint/50 focus:border-cyan focus:[box-shadow:0_1px_0_0_rgb(67_223_255/0.6)]"
+          placeholder="Say something"
+          className="min-h-11 min-w-0 flex-1 border-2 border-blue-deep bg-surface px-3 py-2 font-body text-[16px] leading-6 text-ink outline-none transition-colors placeholder:text-ink-faint hover:border-blue focus:border-pink focus-visible:shadow-[0_0_0_2px_var(--color-pink-dark)]"
         />
         <Button
           type="submit"
@@ -140,12 +140,12 @@ function CommentRow({
     <motion.li
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-      className="flex flex-col gap-2"
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      className={cn("flex flex-col gap-2", cheater && "border-l-2 border-heart-dim pl-3")}
     >
       {/* The backend composes this string; render it, do not rewrite it. */}
       {comment.notice ? (
-        <span className="font-pixel text-[8px] uppercase tracking-[0.04em] text-danger [text-shadow:var(--glow-danger)]">
+        <span className="font-pixel text-[16px] uppercase leading-4 tracking-[0.06em] text-heart">
           {comment.notice}
         </span>
       ) : null}
@@ -153,8 +153,8 @@ function CommentRow({
       <div className="flex items-baseline gap-3">
         <span
           className={cn(
-            "font-pixel text-[10px] uppercase tracking-[0.04em]",
-            cheater ? "text-danger" : "text-cyan",
+            "font-pixel text-[18px] uppercase leading-5 tracking-[0.06em]",
+            cheater ? "text-heart" : "text-cyan",
           )}
         >
           {comment.authorHandle}
@@ -166,7 +166,7 @@ function CommentRow({
             type="button"
             onClick={() => remove.mutate(comment.id)}
             disabled={remove.isPending}
-            className="ml-auto font-pixel text-[10px] uppercase tracking-[0.04em] text-ink-faint transition-colors hover:text-danger disabled:opacity-40"
+            className="-my-3 ml-auto inline-flex min-h-11 items-center px-2 font-pixel text-[16px] uppercase tracking-[0.06em] text-ink-muted transition-colors hover:text-heart focus-visible:outline-[3px] focus-visible:outline-coin focus-visible:shadow-none disabled:opacity-40"
           >
             Delete
           </button>

@@ -15,11 +15,10 @@ import { getAccessToken, getStoredRefreshToken, type EnrolmentRole } from "@/lib
 import { useAuthState } from "./account";
 import { useDashboard } from "./game";
 
-/** A player's day is on `/play`; a watcher has no clock, the feed is theirs. */
+/** Both sides land on the city map; the role only changes the raised tab
+ *  (PLAY or VOTE) and which district is lit. */
 export function homeFor(role: EnrolmentRole | null): string | null {
-  if (role === "player") return "/play";
-  if (role === "watcher") return "/feed";
-  return null;
+  return role ? "/city" : null;
 }
 
 /**

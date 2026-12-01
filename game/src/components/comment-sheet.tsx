@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { CommentThread } from "@/components/comments";
 import { Icon } from "@/components/icon";
+import { Sprite } from "@/components/sprite";
 import type { FeedItem } from "@/lib/api";
 
 export function CommentSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
@@ -41,26 +42,26 @@ export function CommentSheet({ item, onClose }: { item: FeedItem; onClose: () =>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="absolute inset-0 bg-void/80 backdrop-blur-sm"
+        className="absolute inset-0 bg-void/90"
         onClick={onClose}
       />
 
       <motion.div
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
-        transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-        className="relative flex max-h-[82dvh] w-full max-w-xl flex-col border-t border-blue-dim bg-surface shadow-[0_-12px_60px_rgb(67_223_255/0.15)] sm:border"
+        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+        className="relative flex max-h-[82dvh] w-full max-w-xl flex-col border-t-2 border-surface-3 bg-surface pb-[env(safe-area-inset-bottom)] sm:border-2"
       >
         {/* the grab bar and the header stay put; the thread scrolls */}
         <div className="flex flex-col gap-4 px-4 pb-4 pt-3 sm:px-6">
-          <span aria-hidden className="mx-auto h-1 w-10 bg-blue-dim sm:hidden" />
+          <span aria-hidden className="mx-auto h-1 w-10 bg-surface-3 sm:hidden" />
           <div className="flex items-start justify-between gap-4">
             <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="truncate font-pixel text-[11px] uppercase tracking-[0.04em] text-ink">
+              <span className="truncate font-pixel text-[22px] uppercase leading-6 tracking-[0.06em] text-ink">
                 {item.player.handle}
               </span>
               {item.task ? (
-                <span className="truncate font-pixel text-caption uppercase tracking-[0.04em] text-ink-faint">
+                <span className="truncate font-body text-[15px] leading-5 text-ink-muted">
                   {item.task.title}
                 </span>
               ) : null}
@@ -69,7 +70,7 @@ export function CommentSheet({ item, onClose }: { item: FeedItem; onClose: () =>
               type="button"
               onClick={onClose}
               aria-label="Close comments"
-              className="-m-2 p-2 opacity-60 transition-opacity hover:opacity-100"
+              className="-mr-2 -mt-2 inline-flex min-h-11 min-w-11 items-center justify-center opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-[3px] focus-visible:outline-coin focus-visible:shadow-none"
             >
               <Icon name="close" size="sm" />
             </button>
@@ -85,9 +86,10 @@ export function CommentSheet({ item, onClose }: { item: FeedItem; onClose: () =>
           />
           <Link
             href={`/feed/${item.id}`}
-            className="mt-8 inline-flex items-center gap-2 font-pixel text-[9px] uppercase tracking-[0.04em] text-ink-faint transition-colors hover:text-cyan"
+            className="mt-8 inline-flex min-h-11 items-center gap-2 font-pixel text-[18px] uppercase tracking-[0.06em] text-blue transition-colors hover:text-cyan focus-visible:outline-[3px] focus-visible:outline-coin focus-visible:shadow-none"
           >
-            Open the post ▶
+            Open the post
+            <Sprite name="ui_cursor" scale={2} />
           </Link>
         </div>
       </motion.div>

@@ -17,9 +17,9 @@ from lib import CLEAR, Asset, c, dither_on
 W = 180
 
 
-def sky(frames: int = 2) -> list[Image.Image]:
+def sky(frames: int = 2, moon: bool = True, seed: int = 7) -> list[Image.Image]:
     h = 200
-    rnd = random.Random(7)
+    rnd = random.Random(seed)
     stars = [(rnd.randrange(W), rnd.randrange(150), rnd.random()) for _ in range(70)]
     out = []
     for f in range(frames):
@@ -33,6 +33,8 @@ def sky(frames: int = 2) -> list[Image.Image]:
                 if t > 0.85 and dither_on(x + 1, y, (t - 0.85) / 0.15 * 0.6):
                     px[x, y] = c("night2")
         mx, my, mr = 152, 74, 8  # a crescent moon, clear of the wordmark
+        if not moon:
+            mx, my, mr = -100, -100, 0
         for yy in range(my - mr, my + mr + 1):
             for xx in range(mx - mr, mx + mr + 1):
                 inside = (xx - mx) ** 2 + (yy - my) ** 2 <= mr * mr
@@ -57,7 +59,7 @@ def sky(frames: int = 2) -> list[Image.Image]:
     return out
 
 
-def hills(frames: int = 2) -> list[Image.Image]:
+def hills(frames: int = 2, landmarks: bool = True) -> list[Image.Image]:
     h = 90
     out = []
     for f in range(frames):
@@ -68,8 +70,13 @@ def hills(frames: int = 2) -> list[Image.Image]:
             left = 62 - 18 * math.exp(-((x - 38) / 30) ** 2)
             right = 64 - 26 * math.exp(-((x - 142) / 30) ** 2)
             top = int(min(left, right, 66))
+            if not landmarks:
+                top = int(66 - 6 * math.sin(x / W * math.pi * 2) ** 2)
             for y in range(top, h):
                 px[x, y] = c("night1" if y > top + 1 else "night2")
+        if not landmarks:
+            out.append(img)
+            continue
         # Narikala fortress wall with crenellations along the left ridge
         for x in range(14, 66):
             ridge = int(62 - 18 * math.exp(-((x - 38) / 30) ** 2))
@@ -219,6 +226,8 @@ def spotlight() -> list[Image.Image]:
 def assets() -> list[Asset]:
     return [
         Asset("bg_sky", "world", sky(), fps=2, note="Layer 0: night sky, dithered toward the horizon, twinkling stars.", uses="home map, title"),
+        Asset("bg_sky_fill", "world", sky(moon=False, seed=13), fps=2, note="Sky without the moon, for the side copies on wide screens.", uses="wide screens"),
+        Asset("bg_hills_fill", "world", hills(landmarks=False), fps=0, note="Low hills with no landmarks, for the side copies on wide screens.", uses="wide screens"),
         Asset("bg_hills", "world", hills(), fps=2, note="Layer 1: Narikala walls and towers (left), the TV tower on Mtatsminda with blinking lights (right).", uses="home map, title"),
         Asset("bg_houses", "world", houses(), fps=2, note="Layer 2: old-town houses with wooden balconies; some windows flicker.", uses="home map"),
         Asset("bg_bridge", "world", bridge(), fps=4, note="Layer 3: the Bridge of Peace's wave canopy and its reflection in the Mtkvari.", uses="home map (Vote district)"),

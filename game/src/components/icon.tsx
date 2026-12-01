@@ -72,6 +72,9 @@ export function Icon({
       draggable={false}
       className={cn(
         "pixelated select-none",
+        // The old icons are cyan on black. A small lift in brightness and a
+        // drop in saturation settles them on violet night until the redraw.
+        !glow && !dim && "brightness-110 saturate-75",
         glowClass(glow),
         dim && "icon-dim",
         className,

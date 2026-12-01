@@ -187,7 +187,7 @@ export function Reel({
 
         {/* the end of the reel */}
         <div className="flex h-24 snap-end items-center justify-center">
-          <span className="font-pixel text-[9px] uppercase tracking-[0.08em] text-ink-faint">
+          <span className="font-pixel text-[12px] uppercase tracking-[0.08em] text-ink-faint">
             {loadingMore ? "Loading more ▮" : hasMore ? "" : "That is all of it"}
           </span>
         </div>
@@ -227,17 +227,17 @@ export function Reel({
             animate={{ x: 0 }}
             exit={{ x: PANEL_WIDTH }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed bottom-0 right-0 z-30 flex flex-col border-l border-blue-dim bg-surface"
+            className="fixed bottom-0 right-0 z-30 flex flex-col border-l-2 border-surface-3 bg-surface"
             style={{ top: insets.top, width: PANEL_WIDTH }}
             aria-label={`Comments on ${panelItem.player.handle}'s post`}
           >
             <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-5">
               <div className="flex min-w-0 flex-col gap-1.5">
-                <span className="truncate font-pixel text-[11px] uppercase tracking-[0.04em] text-ink">
+                <span className="truncate font-pixel text-[14px] uppercase tracking-[0.04em] text-ink">
                   @{panelItem.player.handle}
                 </span>
                 {panelItem.task ? (
-                  <span className="truncate font-pixel text-caption uppercase tracking-[0.04em] text-ink-faint">
+                  <span className="truncate font-body text-[14px] text-ink-muted">
                     {panelItem.task.title}
                   </span>
                 ) : null}
@@ -246,7 +246,7 @@ export function Reel({
                 type="button"
                 onClick={() => setCommentsFor(null)}
                 aria-label="Close comments"
-                className="-m-2 p-2 opacity-60 transition-opacity hover:opacity-100"
+                className="flex size-11 items-center justify-center opacity-70 transition-opacity hover:opacity-100"
               >
                 <Icon name="close" size="sm" />
               </button>
@@ -290,7 +290,7 @@ function NavButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex size-11 items-center justify-center bg-surface-3 font-pixel text-[12px] text-ink frame-notch transition-all hover:bg-blue-deep hover:text-cyan disabled:pointer-events-none disabled:opacity-25"
+      className="flex size-11 items-center justify-center bg-surface-2 font-pixel text-[14px] text-ink frame-step transition-colors hover:bg-pink hover:text-ink disabled:pointer-events-none disabled:opacity-25"
     >
       {children}
     </button>

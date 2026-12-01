@@ -27,11 +27,14 @@ import { cn } from "@/lib/utils";
  * is also a real link.
  */
 
-type Layer = { name: SpriteName; y: number; speed: number };
+/** `fill`: a landmark-free copy used beside the centre on wide screens. */
+type Layer = { name: SpriteName; y: number; speed: number; fill?: SpriteName };
 
 const LAYERS: Layer[] = [
-  { name: "bg_sky", y: 0, speed: 0.5 },
-  { name: "bg_hills", y: 112, speed: 1.2 },
+  // The sky and the hills carry the landmarks (moon, Narikala, TV tower):
+  // they hold still and appear once, centred; their fill copies tile beside.
+  { name: "bg_sky", y: 0, speed: 0, fill: "bg_sky_fill" },
+  { name: "bg_hills", y: 112, speed: 0, fill: "bg_hills_fill" },
   { name: "bg_houses", y: 168, speed: 2.5 },
   { name: "bg_bridge", y: 252, speed: 4 },
 ];
@@ -46,6 +49,8 @@ export interface CityCast {
 
 const NAMES: SpriteName[] = [
   ...LAYERS.map((l) => l.name),
+  "bg_sky_fill",
+  "bg_hills_fill",
   "fx_spotlight",
   "char_player_idle",
   "char_watcher_idle",
@@ -70,7 +75,7 @@ export function CityScene({
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduced = usePrefersReducedMotion();
-  const [geo, setGeo] = useState({ css: 1, x: 0, y: 0 });
+  const [geo, setGeo] = useState({ css: 1, x: 0, y: 0, w: SCENE_W, ox: 0 });
 
   // Integer scale from device pixels, so the canvas maps 1:1 to the screen.
   useEffect(() => {
@@ -83,10 +88,14 @@ export function CityScene({
       const sy = (height * dpr) / SCENE_H;
       const s = Math.max(1, Math.floor(fit === "cover" ? Math.max(sx, sy) : Math.min(sx, sy)));
       const css = s / dpr;
-      const x = Math.round((width - SCENE_W * css) / 2);
+      // Wider than the scene: the layers tile sideways to fill the box, and
+      // the composition (cast, landmarks' anchor) stays centred.
+      const w = Math.max(SCENE_W, Math.ceil(width / css));
+      const ox = Math.floor((w - SCENE_W) / 2);
+      const x = Math.round((width - w * css) / 2);
       // cover crops from the top: the bridge and the people stay in view
       const y = fit === "cover" ? Math.round(height - SCENE_H * css) : Math.round((height - SCENE_H * css) / 2);
-      setGeo({ css, x, y });
+      setGeo({ css, x, y, w, ox });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -102,11 +111,13 @@ export function CityScene({
     let raf = 0;
     let alive = true;
     const animate = !(still || reduced);
+    const W = geo.w;
+    const OX = geo.ox;
 
     const draw = (t: number) => {
       ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = "#08001e";
-      ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+      ctx.fillRect(0, 0, W, SCENE_H);
       const at = (name: SpriteName, phase = 0) => {
         const d = sprite(name);
         if (!animate || d.frames < 2 || !d.fps) return 0;
@@ -121,18 +132,21 @@ export function CityScene({
       for (const l of LAYERS) {
         const d = sprite(l.name);
         const off = animate ? Math.floor((t / 1000) * l.speed) % d.w : 0;
-        blit(l.name, at(l.name), -off, l.y);
-        blit(l.name, at(l.name), d.w - off, l.y);
+        for (let x = ((OX - off) % d.w) - d.w; x < W; x += d.w) {
+          const centre = x === OX - off;
+          const name = l.fill && !centre ? l.fill : l.name;
+          blit(name, at(name), x, l.y);
+        }
       }
       if (cast.spotlight) {
         const d = sprite("fx_spotlight");
-        blit("fx_spotlight", 0, SCENE_W / 2 - d.w / 2, 284 - d.h);
+        blit("fx_spotlight", 0, OX + SCENE_W / 2 - d.w / 2, 284 - d.h);
       }
       if (cast.watchers) {
-        blit("char_watcher_idle", at("char_watcher_idle", 300), 36, 259);
-        blit("char_watcher_idle", at("char_watcher_idle", 900), 128, 259);
+        blit("char_watcher_idle", at("char_watcher_idle", 300), OX + 36, 259);
+        blit("char_watcher_idle", at("char_watcher_idle", 900), OX + 128, 259);
       }
-      if (cast.player) blit("char_player_idle", at("char_player_idle"), 82, 259);
+      if (cast.player) blit("char_player_idle", at("char_player_idle"), OX + 82, 259);
     };
 
     const loop = (t: number) => {
@@ -165,7 +179,7 @@ export function CityScene({
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [still, reduced, cast.player, cast.watchers, cast.spotlight]);
+  }, [still, reduced, cast.player, cast.watchers, cast.spotlight, geo.w, geo.ox]);
 
   return (
     <div
@@ -174,21 +188,21 @@ export function CityScene({
       style={
         {
           "--px": `${geo.css}px`,
-          "--scene-x": `${geo.x}px`,
+          "--scene-x": `${geo.x + geo.ox * geo.css}px`,
           "--scene-y": `${geo.y}px`,
         } as React.CSSProperties
       }
     >
       <canvas
         ref={canvasRef}
-        width={SCENE_W}
+        width={geo.w}
         height={SCENE_H}
         aria-hidden
         className="pixelated absolute"
         style={{
           left: geo.x,
           top: geo.y,
-          width: SCENE_W * geo.css,
+          width: geo.w * geo.css,
           height: SCENE_H * geo.css,
         }}
       />

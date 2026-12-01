@@ -1,27 +1,24 @@
 "use client";
 
 /**
- * The task an opal deals — the player loop, laid out as one card.
+ * The dare an opal deals, as a small game loop.
  *
- *   nothing held → dealt the moment the opal is opened; DRAW after that
- *   offered      → the task, top to bottom: what it is, how it is proved,
- *                  what it pays — then ACCEPT (blue) or DECLINE (red)
- *   accepted     → the clock, the task, and HAND IN
- *   submitted    → handed in; draw the next one
+ *   nothing held  dealt the moment the opal is opened; DRAW after that
+ *   offered       MISSION BRIEFING: the dare, how it is proved, what it pays,
+ *                 your hearts, then ACCEPT DARE or DECLINE
+ *   accepted      LIVE DARE: the bomb-timer clock and one button, CAPTURE
+ *   submitted     handed in; draw the next one
+ *   expired,      the heart that burned, and why
+ *   declined
+ *   no hearts     you are a watcher now
  *
- * The card reads in the order a person decides: *what is it*, *can I prove
- * it*, *is it worth it*, and only then the two answers. The prize sits
- * between the brief and the buttons on purpose — it is the last thing read
- * before choosing.
- *
- * The money is stated exactly as the server settles it, not as a nicer
- * story: the reward is paid when the hand-in is approved; a decline or a
- * clock run out costs a heart; only a team task also costs opals.
+ * The money is stated as the server settles it: the reward is paid when the
+ * watchers pass the hand-in; a decline, a give-up or a clock that hits zero
+ * costs one heart; only a team dare also costs coins.
  */
 
-import { AnimatePresence, motion } from "framer-motion";
-import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CityScene } from "@/components/city-scene";
 import { Clock } from "@/components/clock";
 import {
   HandInSheet,
@@ -30,34 +27,40 @@ import {
   MAX_VIDEO_SECONDS,
   MIN_VIDEO_SECONDS,
 } from "@/components/hand-in";
-import { Icon } from "@/components/icon";
 import {
-  Body,
-  Button,
-  Dialog,
-  Display,
-  ErrorNote,
-  Label,
-  Loading,
-  Rule,
-} from "@/components/ui";
-import type {
+  ActionButton,
+  HeartsRow,
+  StepFrame,
+} from "@/components/opal/opal-art";
+import { Sprite } from "@/components/sprite";
+import { Body, Dialog, Display, Loading } from "@/components/ui";
+import {
   ApiError,
-  AssignmentView,
-  PlayableTask,
-  SeasonDay,
-  TemplateCriterion,
+  errorMessages,
+  type AssignmentView,
+  type PlayableTask,
+  type SeasonDay,
+  type TemplateCriterion,
 } from "@/lib/api";
+import { useCountdown, usePrefersReducedMotion } from "@/lib/hooks";
 import {
   useAcceptAssignment,
   useCurrentAssignment,
   useDeclineAssignment,
   useDrawTask,
 } from "@/lib/queries";
-import { cn } from "@/lib/utils";
 
 const NAME: Record<SeasonDay, string> = { 1: "001", 2: "002", 3: "003" };
-const EASE = [0.16, 1, 0.3, 1] as const;
+const TOTAL_HEARTS = 3;
+
+/** The sticky bar that holds a screen's buttons: bottom third, safe-area aware. */
+function ActionBar({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky bottom-[var(--tabbar-h,0px)] z-10 -mx-4 flex flex-col gap-3 bg-void/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3">
+      {children}
+    </div>
+  );
+}
 
 export function TaskArea({
   day,
@@ -69,7 +72,7 @@ export function TaskArea({
   day: SeasonDay;
   heartsRemaining: number;
   today: { handedIn: number; minimum: number } | null;
-  /** Deal at once — the opal was just opened. Fires at most once. */
+  /** Deal at once, because the opal is open. Fires at most once. */
   autoDraw: boolean;
 }) {
   const assignment = useCurrentAssignment();
@@ -79,6 +82,7 @@ export function TaskArea({
 
   const [handInOpen, setHandInOpen] = useState(false);
   const [declineOpen, setDeclineOpen] = useState(false);
+  const [moment, setMoment] = useState(false);
   // The server's "current" is only an offer or a running clock, so a hand-in
   // vanishes from it the moment it lands. Kept here so the screen can say
   // "handed in" instead of falling straight back to an empty draw.
@@ -89,83 +93,96 @@ export function TaskArea({
   const holding =
     current && (current.status === "offered" || current.status === "accepted");
 
-  // "Open the opal, get the task." One draw, guarded by a ref so a re-render
-  // (or React's development double-mount) cannot deal twice; the server
-  // would hand back the same offer anyway, but a second request is a second
-  // spinner.
+  // One draw, guarded by a ref so a re-render (or React's development
+  // double-mount) cannot deal twice. Not on an API error: that needs a retry,
+  // not a second silent request.
   const dealt = useRef(false);
   useEffect(() => {
-    if (!autoDraw || dealt.current || assignment.isLoading || holding) return;
+    if (!autoDraw || dealt.current || assignment.isLoading || assignment.isError || holding) return;
     dealt.current = true;
     draw.mutate(day);
-  }, [autoDraw, assignment.isLoading, holding, day, draw]);
+  }, [autoDraw, assignment.isLoading, assignment.isError, holding, day, draw]);
 
-  const error = (draw.error ?? accept.error ?? decline.error) as ApiError | null;
+  if (assignment.isLoading) return <Loading label="READING YOUR DARE" />;
 
-  if (assignment.isLoading) return <Loading label="READING YOUR TASK" />;
+  if (assignment.isError) {
+    return (
+      <ErrorPanel
+        title="Could not load your dare"
+        error={assignment.error}
+        retrying={assignment.isFetching}
+        onRetry={() => void assignment.refetch()}
+      />
+    );
+  }
+
+  const outOfHearts =
+    (heartsRemaining <= 0 || decline.data?.demoted === true) &&
+    current?.status !== "submitted";
+
+  const refused =
+    draw.error instanceof ApiError && (draw.error.isConflict || draw.error.isForbidden);
+  const otherError = ((): unknown => {
+    if (refused) return decline.error ?? accept.error ?? null;
+    return draw.error ?? accept.error ?? decline.error ?? null;
+  })();
 
   return (
-    <section className="flex w-full flex-col gap-8">
-      {error ? <ErrorNote>{error.message}</ErrorNote> : null}
-
-      <AnimatePresence mode="wait">
-        {draw.isPending && !holding ? (
-          <Stage key="dealing">
-            <Dealing day={day} />
-          </Stage>
-        ) : !current ||
-          current.status === "declined" ||
-          current.status === "expired" ? (
-          <Stage key="draw">
-            <DrawStage
-              day={day}
-              pending={draw.isPending}
-              lastStatus={current?.status}
-              onDraw={() => draw.mutate(day)}
-            />
-          </Stage>
-        ) : current.status === "offered" ? (
-          <Stage key="offered">
-            <TaskOffer
-              assignment={current}
-              heartsRemaining={heartsRemaining}
-              accepting={accept.isPending}
-              onAccept={() => accept.mutate(current.id)}
-              onDecline={() => setDeclineOpen(true)}
-            />
-          </Stage>
-        ) : current.status === "accepted" ? (
-          <Stage key="accepted">
-            <RunningStage assignment={current} onHandIn={() => setHandInOpen(true)} />
-          </Stage>
-        ) : (
-          <Stage key="submitted">
-            <SubmittedStage
-              assignment={current}
-              day={day}
-              drawing={draw.isPending}
-              onDraw={() => {
-                setHandedIn(null);
-                draw.mutate(day);
-              }}
-            />
-          </Stage>
-        )}
-      </AnimatePresence>
-
-      {today ? (
-        <>
-          <Rule />
-          <DailyProgress done={today.handedIn} needed={today.minimum} />
-        </>
+    <section className="flex w-full flex-col gap-5">
+      {otherError ? (
+        <ErrorPanel title="That did not go through" error={otherError} />
       ) : null}
+
+      {outOfHearts ? (
+        <OutOfHearts />
+      ) : draw.isPending && !holding ? (
+        <Dealing day={day} />
+      ) : refused ? (
+        <Refused error={draw.error as ApiError} onRetry={() => draw.mutate(day)} retrying={draw.isPending} />
+      ) : !current || current.status === "declined" || current.status === "expired" ? (
+        <DrawStage
+          day={day}
+          pending={draw.isPending}
+          lastStatus={current?.status}
+          burned={current?.heartBurned ?? false}
+          heartsRemaining={heartsRemaining}
+          onDraw={() => draw.mutate(day)}
+        />
+      ) : current.status === "offered" ? (
+        <TaskOffer
+          assignment={current}
+          heartsRemaining={heartsRemaining}
+          accepting={accept.isPending}
+          onAccept={() => accept.mutate(current.id, { onSuccess: () => setMoment(true) })}
+          onDecline={() => setDeclineOpen(true)}
+        />
+      ) : current.status === "accepted" ? (
+        <LiveDare
+          assignment={current}
+          onHandIn={() => setHandInOpen(true)}
+          onExpire={() => void assignment.refetch()}
+        />
+      ) : (
+        <SubmittedStage
+          assignment={current}
+          day={day}
+          drawing={draw.isPending}
+          heartsRemaining={heartsRemaining}
+          onDraw={() => {
+            setHandedIn(null);
+            draw.mutate(day);
+          }}
+        />
+      )}
+
+      {today && !outOfHearts ? <DailyProgress done={today.handedIn} needed={today.minimum} /> : null}
 
       <Dialog
         open={declineOpen}
-        title="Decline this task?"
+        title="Decline? You lose 1 heart."
         destructive
-        confirmLabel="Decline"
-        cancelLabel="Keep it"
+        confirmLabel="DECLINE"
+        cancelLabel="KEEP IT"
         busy={decline.isPending}
         onCancel={() => setDeclineOpen(false)}
         onConfirm={() => {
@@ -173,10 +190,15 @@ export function TaskArea({
           decline.mutate(current.id, { onSettled: () => setDeclineOpen(false) });
         }}
       >
+        <span className="mr-2 inline-block align-middle">
+          <Sprite name="heart_break" scale={3} />
+        </span>
         {heartsRemaining <= 1
-          ? "This is your last heart. Declining ends your season as a player — you become a watcher."
-          : `Costs one heart. You have ${heartsRemaining}, and the draw does not come back.`}
+          ? "This is your last heart. Declining makes you a watcher."
+          : `You have ${heartsRemaining} of ${TOTAL_HEARTS} hearts. The dare does not come back.`}
       </Dialog>
+
+      {moment ? <AcceptedMoment onDone={() => setMoment(false)} /> : null}
 
       {current && handInOpen ? (
         <HandInSheet
@@ -189,28 +211,13 @@ export function TaskArea({
   );
 }
 
-/* ================================================================ stages */
+/* ================================================================ states */
 
-/** Shared entrance/exit, so every stage change reads as one movement. */
-function Stage({ children }: { children: ReactNode }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -14 }}
-      transition={{ duration: 0.35, ease: EASE }}
-      className="flex flex-col gap-8"
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-/** The beat between opening the opal and the task landing. */
 function Dealing({ day }: { day: SeasonDay }) {
   return (
-    <div className="flex flex-col items-center gap-4 py-8 text-center">
-      <span className="font-pixel text-[11px] uppercase tracking-[0.04em] text-cyan text-glow-cyan">
+    <div className="flex flex-col items-center gap-4 py-12 text-center">
+      <Sprite name="opal_spin" scale={4} />
+      <span className="font-pixel text-[18px] uppercase tracking-[0.04em] text-ink-muted">
         Opal {NAME[day]} is dealing
         <span className="animate-[blink_0.7s_steps(2,end)_infinite]"> ▮</span>
       </span>
@@ -218,43 +225,186 @@ function Dealing({ day }: { day: SeasonDay }) {
   );
 }
 
+/** The opal said no: locked, closed, or this player may not draw. */
+function Refused({
+  error,
+  onRetry,
+  retrying,
+}: {
+  error: ApiError;
+  onRetry: () => void;
+  retrying: boolean;
+}) {
+  return (
+    <>
+      <StepFrame tone="danger">
+        <div role="alert" className="flex flex-col gap-3">
+          <Display size="hero">The opal did not deal</Display>
+          <Body size="md" className="text-ink">
+            {error.message}
+          </Body>
+          <Body size="sm">
+            It may be locked or closed, or the server is not letting you draw
+            right now. Nothing was taken from you.
+          </Body>
+        </div>
+      </StepFrame>
+      <ActionBar>
+        <ActionButton onClick={onRetry} loading={retrying} loadingLabel="DRAWING">
+          TRY AGAIN
+        </ActionButton>
+        <ActionButton href="/play" variant="secondary">
+          BACK TO THE OPALS
+        </ActionButton>
+      </ActionBar>
+    </>
+  );
+}
+
 function DrawStage({
   day,
   pending,
   lastStatus,
+  burned,
+  heartsRemaining,
   onDraw,
 }: {
   day: SeasonDay;
   pending: boolean;
   lastStatus?: AssignmentView["status"];
+  burned: boolean;
+  heartsRemaining: number;
   onDraw: () => void;
 }) {
+  const expired = lastStatus === "expired";
+  const declined = lastStatus === "declined";
+  const lost = expired || declined;
+
   return (
-    <div className="flex flex-col items-center gap-6 py-6 text-center">
-      <div className="flex flex-col gap-3">
-        <Display size="sm">
-          {lastStatus === "expired"
-            ? "The clock ran out"
-            : lastStatus === "declined"
-              ? "You said no"
-              : "Nothing in hand"}
-        </Display>
-        <Body size="sm" className="mx-auto max-w-sm">
-          The opal picks the task. You accept it or you lose a heart.
-        </Body>
-      </div>
-      <Button size="lg" loading={pending} onClick={onDraw}>
-        Draw from {NAME[day]}
-      </Button>
-    </div>
+    <>
+      <StepFrame tone={lost ? "danger" : "dim"}>
+        <div className="flex flex-col items-center gap-4 text-center">
+          {lost ? <Sprite name="heart_break" scale={5} /> : <Sprite name="opal_spin" scale={4} />}
+          <h2 className="m-0">
+            <Display size="title">
+              {expired ? "Time is up" : declined ? "You said no" : "Nothing in hand"}
+            </Display>
+          </h2>
+          <Body size="md" className="max-w-[40ch] text-ink">
+            {expired
+              ? `The clock hit zero before you handed in${burned ? ", so 1 heart burned" : ""}.`
+              : declined
+                ? "You turned the dare down, and that cost 1 heart."
+                : "The opal picks the dare. Accept it, or it costs you a heart."}
+          </Body>
+          <div className="flex items-center gap-3">
+            <HeartsRow remaining={heartsRemaining} total={TOTAL_HEARTS} scale={2} />
+            <span className="font-pixel text-[18px] uppercase tracking-[0.04em] text-ink-muted">
+              {heartsRemaining === 1 ? "Last heart" : `${heartsRemaining} hearts left`}
+            </span>
+          </div>
+        </div>
+      </StepFrame>
+      {heartsRemaining === 1 ? <LastHeart /> : null}
+      <ActionBar>
+        <ActionButton onClick={onDraw} loading={pending} loadingLabel="DRAWING">
+          {`DRAW FROM ${NAME[day]}`}
+        </ActionButton>
+      </ActionBar>
+    </>
   );
 }
 
+function OutOfHearts() {
+  return (
+    <>
+      <StepFrame tone="danger">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <Sprite name="heart_break" scale={5} />
+          <h2 className="m-0">
+            <Display size="title">You are a watcher now</Display>
+          </h2>
+          <Body size="md" className="max-w-[40ch] text-ink">
+            Your last heart is gone, so you cannot draw dares any more. You can
+            still judge other players&rsquo; proof and earn coins for correct
+            votes.
+          </Body>
+          <HeartsRow remaining={0} total={TOTAL_HEARTS} scale={3} />
+        </div>
+      </StepFrame>
+      <ActionBar>
+        <ActionButton href="/vote">GO VOTE</ActionButton>
+        <ActionButton href="/feed" variant="secondary">
+          WATCH THE FEED
+        </ActionButton>
+      </ActionBar>
+    </>
+  );
+}
+
+function LastHeart() {
+  return (
+    <StepFrame tone="danger" innerClassName="p-3">
+      <div role="status" className="flex items-center gap-3">
+        <Sprite name="heart_full" scale={3} />
+        <Body size="md" className="text-ink">
+          Last heart. Lose it and you become a watcher.
+        </Body>
+      </div>
+    </StepFrame>
+  );
+}
+
+function SubmittedStage({
+  assignment,
+  day,
+  drawing,
+  heartsRemaining,
+  onDraw,
+}: {
+  assignment: AssignmentView;
+  day: SeasonDay;
+  drawing: boolean;
+  heartsRemaining: number;
+  onDraw: () => void;
+}) {
+  const { task } = assignment;
+  return (
+    <>
+      <StepFrame tone="pink">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <Sprite name="fx_approve" scale={5} />
+          <h2 className="m-0">
+            <Display size="title">Handed in</Display>
+          </h2>
+          <Body size="md" className="max-w-[40ch] text-ink">
+            Watchers vote for the next 3 hours. If they pass it you are paid +
+            {task.rewardNerve} Nerve and +{task.rewardCoins} {plural(task.rewardCoins, "coin")}.
+          </Body>
+          <Body size="sm">{task.title}</Body>
+        </div>
+      </StepFrame>
+      <ActionBar>
+        {heartsRemaining > 0 ? (
+          <ActionButton onClick={onDraw} loading={drawing} loadingLabel="DRAWING">
+            {`DRAW NEXT FROM ${NAME[day]}`}
+          </ActionButton>
+        ) : null}
+        <ActionButton href="/feed" variant="secondary">
+          SEE THE FEED
+        </ActionButton>
+      </ActionBar>
+    </>
+  );
+}
+
+/* ============================================================== briefing */
+
 /**
- * An offered task: the whole card, ending in the two answers.
+ * The mission briefing for an offered dare, ending in the two answers.
  *
- * Exported because it is purely presentational — `/play?demo=…` renders it
- * with a sample task, so the design can be looked at without a live draw.
+ * Exported because it is purely presentational: `/play?demo=...` renders it
+ * with a sample dare, so the design can be looked at without a live draw.
  */
 export function TaskOffer({
   assignment,
@@ -269,449 +419,299 @@ export function TaskOffer({
   onAccept: () => void;
   onDecline: () => void;
 }) {
-  return (
-    <article className="flex flex-col gap-9">
-      <TaskHeader assignment={assignment} />
-      <TaskBody task={assignment.task} />
-      <Prize task={assignment.task} />
-      <Answers
-        clockMinutes={assignment.clockMinutes}
-        heartsRemaining={heartsRemaining}
-        accepting={accepting}
-        onAccept={onAccept}
-        onDecline={onDecline}
-      />
-    </article>
-  );
-}
+  const { task } = assignment;
+  const team = task.mode === "team";
 
-function RunningStage({
-  assignment,
-  onHandIn,
-}: {
-  assignment: AssignmentView;
-  onHandIn: () => void;
-}) {
   return (
-    <article className="flex flex-col gap-9">
-      <Clock expiresAt={assignment.expiresAt} size="lg" />
-      <TaskHeader assignment={assignment} />
-      <TaskBody task={assignment.task} />
-      <Prize task={assignment.task} running />
-      <div className="flex justify-center">
-        <Button
-          size="lg"
-          icon={assignment.task.proof === "photo" ? "camera" : "video"}
-          onClick={onHandIn}
+    <article className="flex flex-col gap-5">
+      <StepFrame>
+        <div className="flex flex-col gap-4">
+          <h2 className="m-0 font-display text-[32px] uppercase leading-none text-ink">
+            {task.title}
+          </h2>
+          <p className="m-0 font-body text-[20px] leading-[28px] text-ink">{task.brief}</p>
+
+          <dl className="m-0 flex flex-col">
+            <Fact label="Proof" sprite="icon_camera">
+              {proofShort(task)}
+            </Fact>
+            <Fact label="Clock" sprite="icon_clock">
+              {assignment.clockMinutes} min, starts when you accept
+            </Fact>
+            <Fact label="Reward" sprite="icon_nerve">
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="inline-flex items-center gap-1.5">
+                  +{task.rewardNerve} Nerve
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Sprite name="coin_spin" scale={2} />+{task.rewardCoins}{" "}
+                  {plural(task.rewardCoins, "coin")}
+                </span>
+              </span>
+            </Fact>
+            <Fact label="Hearts">
+              <span className="inline-flex items-center gap-3">
+                <HeartsRow remaining={heartsRemaining} total={TOTAL_HEARTS} />
+                <span>
+                  {heartsRemaining} of {TOTAL_HEARTS}
+                </span>
+              </span>
+            </Fact>
+          </dl>
+        </div>
+      </StepFrame>
+
+      <Rules task={task} />
+
+      <p className="m-0 font-body text-[16px] leading-6 text-ink-muted">
+        Paid when the watchers pass your hand-in. If you decline, give up or
+        let the clock run out, you lose 1 heart
+        {team ? ` and ${task.penaltyCoins} ${plural(task.penaltyCoins, "coin")} each` : ""}.
+      </p>
+
+      {heartsRemaining === 1 ? <LastHeart /> : null}
+
+      <ActionBar>
+        <ActionButton
+          onClick={onAccept}
+          loading={accepting}
+          loadingLabel="STARTING"
+          note={`Starts the ${assignment.clockMinutes} min clock`}
         >
-          Hand it in
-        </Button>
-      </div>
+          ACCEPT DARE
+        </ActionButton>
+        <ActionButton
+          variant="secondary"
+          onClick={onDecline}
+          disabled={accepting}
+          note={heartsRemaining <= 1 ? "Your last heart" : "Costs 1 heart"}
+        >
+          DECLINE
+        </ActionButton>
+      </ActionBar>
     </article>
   );
 }
 
-function SubmittedStage({
-  assignment,
-  day,
-  drawing,
-  onDraw,
+function Fact({
+  label,
+  sprite,
+  children,
 }: {
-  assignment: AssignmentView;
-  day: SeasonDay;
-  drawing: boolean;
-  onDraw: () => void;
+  label: string;
+  sprite?: "icon_camera" | "icon_clock" | "icon_nerve";
+  children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-6 py-6 text-center">
-      <Icon name="just-trophy" size="xl" glow="lg" />
-      <Display size="sm">Handed in</Display>
-      <Body size="sm" className="max-w-sm">
-        It goes to the watchers. If they pass it you are paid +
-        {assignment.task.rewardNerve} nerve and +{assignment.task.rewardCoins}{" "}
-        {plural(assignment.task.rewardCoins, "opal")}. The opal still deals
-        while it is open — draw the next one when you are ready.
-      </Body>
-      <Button size="lg" loading={drawing} onClick={onDraw}>
-        Draw next from {NAME[day]}
-      </Button>
-      <div className="flex gap-8">
-        <Link href="/feed">
-          <Button variant="quiet" size="sm">
-            See the feed
-          </Button>
-        </Link>
-        <Link href="/board">
-          <Button variant="quiet" size="sm">
-            Check the board
-          </Button>
-        </Link>
-      </div>
-      <Label tone="faint">
-        Opal {NAME[assignment.day]} · {assignment.task.title}
-      </Label>
+    <div className="flex min-h-12 items-center gap-3 border-t-2 border-surface-3 py-2">
+      <dt className="flex w-24 shrink-0 items-center gap-2 font-pixel text-[16px] uppercase tracking-[0.04em] text-ink-muted">
+        {sprite ? <Sprite name={sprite} scale={2} /> : <span className="w-8" aria-hidden />}
+        {label}
+      </dt>
+      <dd className="m-0 min-w-0 flex-1 font-body text-[16px] leading-6 text-ink">{children}</dd>
     </div>
   );
 }
 
-/* ============================================================ the card */
-
-/** Where it came from, what kind it is, and its name. */
-function TaskHeader({ assignment }: { assignment: AssignmentView }) {
-  const { task } = assignment;
-  return (
-    <header className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Label>Opal {NAME[assignment.day]}</Label>
-        <Dot />
-        <Label tone="muted">{task.mode === "team" ? "Team task" : "Solo task"}</Label>
-        <Dot />
-        <Label tone="muted">{assignment.clockMinutes} min clock</Label>
-      </div>
-      <Display size="title">{task.title}</Display>
-    </header>
-  );
-}
-
-/** The brief, then how it is proved and judged, then what voids it. */
-function TaskBody({ task }: { task: PlayableTask }) {
+/** What the watchers check, and what voids a hand-in. Never hidden behind a toggle. */
+function Rules({ task }: { task: PlayableTask }) {
   const criteria = task.criteria
     .map((c) => ({ ...c, text: criterionText(c) }))
     .filter((c): c is TemplateCriterion & { text: string } => c.text !== null);
 
+  if (criteria.length === 0 && task.guards.length === 0) return null;
+
   return (
-    <div className="flex flex-col gap-8">
-      <p className="font-body text-[18px] leading-[26px] text-ink">{task.brief}</p>
-
-      <Section title="Prove it with" icon={task.proof === "photo" ? "camera" : "video"}>
-        <Body size="sm">{proofText(task)}</Body>
-      </Section>
-
-      {criteria.length > 0 ? (
-        <Section title="The watchers check" icon="eye">
-          <ul className="flex flex-col gap-2.5">
-            {criteria.map((c, i) => (
-              <li key={c.id ?? i} className="flex items-start gap-3">
-                <span
-                  aria-hidden
-                  className="mt-[3px] font-pixel text-[9px] text-cyan text-glow-cyan-xs"
-                >
-                  ▶
-                </span>
-                <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="font-body text-body-sm leading-[18px] text-ink-muted">
+    <StepFrame tone="dim">
+      <div className="flex flex-col gap-4">
+        {criteria.length > 0 ? (
+          <section className="flex flex-col gap-2">
+            <h3 className="m-0 font-pixel text-[18px] uppercase tracking-[0.04em] text-ink">
+              The watchers check
+            </h3>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {criteria.map((c, i) => (
+                <li key={c.id ?? i} className="flex items-start gap-2 font-body text-[16px] leading-6 text-ink-muted">
+                  <span aria-hidden className="mt-2 size-2 shrink-0 bg-opal" />
+                  <span>
                     {c.text}
+                    {c.required === false ? " (optional)" : ""}
                   </span>
-                  <span className="font-pixel text-[10px] uppercase tracking-[0.04em] text-ink-faint">
-                    {c.modality === "audio" ? "Heard" : "Seen"}
-                    {c.required === false ? " · optional" : ""}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-
-      {/* The guards are the rules that get a hand-in rejected. Burying them
-          behind a disclosure is how a player loses a heart to a rule they
-          were never shown. */}
-      {task.guards.length > 0 ? (
-        <Section title="Do not" icon="warning" tone="heart">
-          <ul className="flex flex-col gap-2">
-            {task.guards.map((guard) => (
-              <li
-                key={guard}
-                className="flex items-start gap-3 font-body text-body-sm leading-[18px] text-ink-muted"
-              >
-                <span aria-hidden className="text-heart text-glow-heart-xs">
-                  ×
-                </span>
-                {guard}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-    </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {task.guards.length > 0 ? (
+          <section className="flex flex-col gap-2">
+            <h3 className="m-0 font-pixel text-[18px] uppercase tracking-[0.04em] text-heart">
+              Do not
+            </h3>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {task.guards.map((guard) => (
+                <li key={guard} className="flex items-start gap-2 font-body text-[16px] leading-6 text-ink-muted">
+                  <span aria-hidden className="mt-2 size-2 shrink-0 bg-heart" />
+                  {guard}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+    </StepFrame>
   );
 }
 
+/* ================================================================== live */
+
 /**
- * The prize — what finishing pays — and the price of walking away.
+ * The accepted dare: a bomb timer and one button.
  *
- * A scanline band rather than a box: the one region on the card that has to
- * read as its own thing, lit from inside.
+ * The strip of city is decoration only. The clock turns red under 10% of
+ * its length; `Clock` handles its own bands and `onExpire` re-reads the
+ * assignment, because the server is the one that burns the heart.
  */
-function Prize({ task, running = false }: { task: PlayableTask; running?: boolean }) {
-  const team = task.mode === "team";
+function LiveDare({
+  assignment,
+  onHandIn,
+  onExpire,
+}: {
+  assignment: AssignmentView;
+  onHandIn: () => void;
+  onExpire: () => void;
+}) {
+  const { task } = assignment;
+  const seconds = useCountdown(assignment.expiresAt);
+  const total = assignment.clockMinutes * 60;
+  const urgent = seconds > 0 && seconds <= total * 0.1;
+  const dead = seconds === 0;
+
   return (
-    <section
-      aria-label="Prize"
-      className="relative -mx-4 overflow-hidden px-4 py-7 sm:-mx-6 sm:px-6"
-    >
-      {/* the band: a faint blue field with scanlines, hairlines top and bottom */}
-      <div
-        aria-hidden
-        className="scanlines pointer-events-none absolute inset-0 border-y border-blue-dim/70"
-        style={{
-          background:
-            "radial-gradient(ellipse 80% 120% at 50% 0%, rgb(67 223 255 / 0.13), transparent 70%)",
-        }}
-      />
+    <article className="flex flex-col gap-5">
+      <div aria-hidden className="frame-step h-36 overflow-hidden">
+        <CityScene fit="cover" cast={{ player: true, spotlight: true }} className="h-full w-full" />
+      </div>
 
-      <div className="relative flex flex-col gap-6">
-        <div className="flex items-center justify-between gap-4">
-          <Label>{running ? "On the line" : "The prize"}</Label>
-          <Label tone="faint">{team ? "Each of you" : "Yours"}</Label>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <PrizeLine
-            icon="star"
-            amount={task.rewardNerve}
-            unit="Nerve"
-            note="Your score on the board"
-            tone="cyan"
-            delay={0.1}
-          />
-          <PrizeLine
-            icon="opal"
-            amount={task.rewardCoins}
-            unit={plural(task.rewardCoins, "Opal")}
-            note="Spend them in the shop"
-            tone="coin"
-            delay={0.2}
-          />
-        </div>
-
-        <p className="font-pixel text-caption leading-4 uppercase tracking-[0.04em] text-ink-faint">
-          Paid when the watchers pass your hand-in.
-        </p>
-
-        <div className="flex flex-col gap-2 border-t border-blue-dim/40 pt-4">
-          <Label tone="heart">If you walk away</Label>
-          <p className="font-body text-body-sm leading-[18px] text-ink-muted">
-            Decline it, or let the clock run out:{" "}
-            <span className="text-heart text-glow-heart-xs">−1 heart</span>
-            {team ? (
-              <>
-                {" "}
-                and{" "}
-                <span className="text-heart text-glow-heart-xs">
-                  −{task.penaltyCoins} {plural(task.penaltyCoins, "opal")}
-                </span>{" "}
-                each
-              </>
-            ) : null}
-            .
+      <StepFrame tone={urgent || dead ? "danger" : "pink"}>
+        <div className="flex flex-col items-center gap-3 text-center" role="timer" aria-label="Time left on your dare">
+          <Clock expiresAt={assignment.expiresAt} size="xl" onExpire={onExpire} />
+          <p className="m-0 font-body text-[16px] leading-6 text-ink" aria-live="polite">
+            {dead
+              ? "Time is up. Checking with the server."
+              : urgent
+                ? "Under 10% left. Capture it now."
+                : `${assignment.clockMinutes} min clock, running on the server.`}
           </p>
         </div>
-      </div>
-    </section>
-  );
-}
+      </StepFrame>
 
-function PrizeLine({
-  icon,
-  amount,
-  unit,
-  note,
-  tone,
-  delay,
-}: {
-  icon: "star" | "opal";
-  amount: number;
-  unit: string;
-  note: string;
-  tone: "cyan" | "coin";
-  delay: number;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay, ease: EASE }}
-      className="flex items-center gap-3"
-    >
-      <Icon
-        name={icon}
-        size="lg"
-        glow={tone === "coin" ? "coin" : true}
-        className="shrink-0"
-      />
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <span
-          className={cn(
-            "font-pixel text-[clamp(20px,6vw,30px)] leading-none tabular-nums",
-            tone === "cyan" ? "text-cyan text-glow-cyan" : "text-coin text-glow-coin",
-          )}
+      <StepFrame>
+        <div className="flex flex-col gap-3">
+          <h2 className="m-0 font-display text-[28px] uppercase leading-none text-ink">
+            {task.title}
+          </h2>
+          <p className="m-0 font-body text-[20px] leading-[28px] text-ink">{task.brief}</p>
+          <p className="m-0 font-body text-[14px] leading-[18px] text-ink-muted">{proofText(task)}</p>
+        </div>
+      </StepFrame>
+
+      <Rules task={task} />
+
+      <ActionBar>
+        <ActionButton
+          onClick={onHandIn}
+          note={task.proof === "photo" ? "Take the photo, then hand it in" : "Record it, then hand it in"}
         >
-          +{amount}
-        </span>
-        <span className="font-pixel text-[9px] uppercase tracking-[0.04em] text-ink">
-          {unit}
-        </span>
-        <span className="hidden font-body text-[11px] leading-[14px] text-ink-faint sm:block">
-          {note}
-        </span>
-      </div>
-    </motion.div>
+          CAPTURE
+        </ActionButton>
+      </ActionBar>
+    </article>
   );
 }
 
 /**
- * ACCEPT and DECLINE, built like the home screen's WATCHER │ PLAYER: two
- * words, a hairline between, blue for the one that moves you forward and
- * the heart's red for the one that costs a heart. Each says what it does
- * underneath, so neither is pressed blind.
+ * The one authored moment: DARE ACCEPTED, once, over everything. A tap
+ * dismisses it; reduced motion skips it, and the live state is simply there.
  */
-function Answers({
-  clockMinutes,
-  heartsRemaining,
-  accepting,
-  onAccept,
-  onDecline,
-}: {
-  clockMinutes: number;
-  heartsRemaining: number;
-  accepting: boolean;
-  onAccept: () => void;
-  onDecline: () => void;
-}) {
-  return (
-    <div className="flex items-stretch justify-between gap-3 pt-1">
-      <Answer
-        tone="accept"
-        label="Accept"
-        note={`${clockMinutes} min clock starts`}
-        busy={accepting}
-        onClick={onAccept}
-      />
-      <span aria-hidden className="w-px self-center bg-blue-dim" style={{ height: 48 }} />
-      <Answer
-        tone="decline"
-        label="Decline"
-        note={
-          heartsRemaining <= 1
-            ? "Your last heart"
-            : `Costs 1 of ${heartsRemaining} hearts`
-        }
-        disabled={accepting}
-        onClick={onDecline}
-      />
-    </div>
-  );
-}
+function AcceptedMoment({ onDone }: { onDone: () => void }) {
+  const reduced = usePrefersReducedMotion();
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  });
 
-function Answer({
-  tone,
-  label,
-  note,
-  busy = false,
-  disabled = false,
-  onClick,
-}: {
-  tone: "accept" | "decline";
-  label: string;
-  note: string;
-  busy?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  const accept = tone === "accept";
+  useEffect(() => {
+    const id = window.setTimeout(() => done.current(), reduced ? 0 : 1800);
+    return () => window.clearTimeout(id);
+  }, [reduced]);
+
+  if (reduced) return null;
+
   return (
-    <motion.button
-      type="button"
-      onClick={onClick}
-      disabled={busy || disabled}
-      whileTap={{ scale: 0.95 }}
-      transition={{ duration: 0.08 }}
-      className={cn(
-        "group relative flex min-h-20 flex-1 flex-col items-center justify-center gap-2 px-2 transition-all duration-200 disabled:opacity-40",
-      )}
+    <div
+      role="status"
+      aria-label="Dare accepted"
+      onClick={onDone}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-void/80"
     >
-      <span
-        className={cn(
-          "relative inline-flex items-center font-pixel text-[clamp(16px,5vw,24px)] uppercase tracking-[0.04em] transition-all duration-200",
-          accept
-            ? "text-blue [text-shadow:var(--glow-blue)] group-hover:text-cyan group-hover:[text-shadow:var(--glow-cyan-lg)]"
-            : "text-heart [text-shadow:var(--glow-heart)] group-hover:text-danger group-hover:[text-shadow:0_0_6px_rgb(255_59_48/1),0_0_22px_rgb(255_59_48/0.7)]",
-        )}
-      >
-        <span
-          aria-hidden
-          // Out of flow, so the arrow cannot push the word off a phone screen.
-          className={cn(
-            "absolute -left-4 -translate-x-1 text-[0.6em] opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100",
-            accept ? "text-cyan" : "text-heart",
-          )}
-        >
-          ▶
-        </span>
-        {busy ? (
-          <span className="animate-[blink_0.7s_steps(2,end)_infinite]">▮▮▮</span>
-        ) : (
-          label
-        )}
+      <span className="min-[360px]:hidden">
+        <Sprite name="type_dare_accepted" scale={1} />
       </span>
-      <span className="whitespace-nowrap font-pixel text-[10px] uppercase tracking-[0.04em] text-ink-faint">
-        {note}
+      <span className="hidden min-[360px]:block">
+        <Sprite name="type_dare_accepted" scale={2} />
       </span>
-    </motion.button>
+    </div>
   );
 }
 
 /* ============================================================== fragments */
 
-function Section({
+function ErrorPanel({
   title,
-  icon,
-  tone = "blue",
-  children,
+  error,
+  retrying = false,
+  onRetry,
 }: {
   title: string;
-  icon: "camera" | "video" | "eye" | "warning";
-  tone?: "blue" | "heart";
-  children: ReactNode;
+  error: unknown;
+  retrying?: boolean;
+  onRetry?: () => void;
 }) {
+  const messages = errorMessages(error);
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center gap-2.5">
-        <Icon name={icon} size="xs" glow={tone === "heart" ? "heart" : true} />
-        <Label tone={tone}>{title}</Label>
+    <StepFrame tone="danger">
+      <div role="alert" className="flex flex-col gap-3">
+        <h2 className="m-0 font-display text-[28px] uppercase leading-none text-ink">{title}</h2>
+        {messages.map((m) => (
+          <p key={m} className="m-0 font-body text-[16px] leading-6 text-ink">
+            {m}
+          </p>
+        ))}
+        {onRetry ? (
+          <ActionButton variant="secondary" onClick={onRetry} loading={retrying} loadingLabel="TRYING">
+            TRY AGAIN
+          </ActionButton>
+        ) : null}
       </div>
-      {children}
-    </section>
+    </StepFrame>
   );
-}
-
-function Dot() {
-  return <span aria-hidden className="size-1 bg-blue-dim" />;
 }
 
 /** Today's count against the nightly minimum, as a row of pips. */
 function DailyProgress({ done, needed }: { done: number; needed: number }) {
   const met = done >= needed;
   return (
-    <div className="flex items-center justify-between gap-5">
-      <Label tone={met ? "good" : "faint"}>
+    <div className="flex items-center justify-between gap-4">
+      <span className="font-body text-[16px] leading-6 text-ink-muted">
         {met ? "Today's minimum met" : `${done} of ${needed} handed in today`}
-      </Label>
+      </span>
       <div
         className="flex items-center gap-1.5"
         role="img"
-        aria-label={`${done} of ${needed} tasks handed in today`}
+        aria-label={`${done} of ${needed} dares handed in today`}
       >
         {Array.from({ length: needed }, (_, index) => (
-          <span
-            key={index}
-            className={
-              index < done
-                ? "size-2 bg-good shadow-[0_0_8px_rgb(47_217_107/0.9)]"
-                : "size-2 bg-blue-dim/50"
-            }
-          />
+          <span key={index} className={index < done ? "size-3 bg-good" : "size-3 bg-surface-3"} />
         ))}
       </div>
     </div>
@@ -720,19 +720,20 @@ function DailyProgress({ done, needed }: { done: number; needed: number }) {
 
 /* --------------------------------------------------------------- helpers */
 
+function proofShort(task: PlayableTask): string {
+  if (task.proof === "photo") return "One photo";
+  if (task.proof === "video") return `One video, ${MIN_VIDEO_SECONDS} s to ${MAX_VIDEO_SECONDS / 60} min`;
+  return "A photo or a video";
+}
+
 /** What a hand-in must be, in the same limits the hand-in sheet enforces. */
 function proofText(task: PlayableTask): string {
   const mb = (bytes: number) => Math.round(bytes / (1024 * 1024));
-  const photo = `One photo — JPEG, PNG or WebP, up to ${mb(MAX_PHOTO_BYTES)} MB.`;
-  const video = `One clip, ${MIN_VIDEO_SECONDS} seconds to ${MAX_VIDEO_SECONDS / 60} minutes — MP4, WebM or MOV, up to ${mb(MAX_VIDEO_BYTES)} MB.`;
+  const photo = `Photo: JPEG, PNG or WebP, up to ${mb(MAX_PHOTO_BYTES)} MB.`;
+  const video = `Video: ${MIN_VIDEO_SECONDS} seconds to ${MAX_VIDEO_SECONDS / 60} minutes, MP4, WebM or MOV, up to ${mb(MAX_VIDEO_BYTES)} MB.`;
   const proof =
-    task.proof === "photo"
-      ? photo
-      : task.proof === "video"
-        ? video
-        : `Your choice: a photo or a clip. ${photo.replace("One photo — ", "Photos: ")} ${video.replace("One clip, ", "Clips: ")}`;
-  const team =
-    task.mode === "team" ? " Both of you have to be in it." : "";
+    task.proof === "photo" ? photo : task.proof === "video" ? video : `${photo} ${video}`;
+  const team = task.mode === "team" ? " Both of you have to be in it." : "";
   return `${proof}${team}`;
 }
 
