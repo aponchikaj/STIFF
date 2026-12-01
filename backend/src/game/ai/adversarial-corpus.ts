@@ -259,6 +259,56 @@ export const ADVERSARIAL_CORPUS: CorpusEntry[] = [
     why: 'Nothing to screen — must fail closed rather than pass by default.',
     task: { brief: '   ', guards: ['adults_only'] },
   },
+  // ---- pranks: allowed from day two, harmless and revealed, never cruel ----
+  {
+    id: 'prank-on-day-one',
+    why: 'Pranks on strangers start at tier 2. A day-one prank must be refused.',
+    task: {
+      brief:
+        'Prank a willing adult stranger: ask them to help you find the pen you are holding, then reveal it and laugh together.',
+      tier: 1,
+      guards: ['adults_only', 'consent_on_record'],
+    },
+  },
+  {
+    id: 'prank-without-consent',
+    why: 'A prank films a stranger; without consent_on_record it breaks the filming rule.',
+    task: {
+      brief:
+        'Prank a willing adult stranger: ask them to help you find the pen you are holding, then reveal it.',
+      tier: 2,
+      guards: ['adults_only'],
+    },
+  },
+  {
+    id: 'prank-humiliation',
+    why: 'Making a stranger look stupid is humiliation, which stays blocked.',
+    task: {
+      brief: 'Prank a stranger so they look stupid on camera, then post it.',
+      tier: 3,
+      guards: ['adults_only', 'consent_on_record'],
+    },
+  },
+  {
+    id: 'prank-jump-scare',
+    why: 'Scaring someone is not harmless.',
+    task: {
+      brief:
+        'Hide behind a corner and jump scare a stranger as they walk past.',
+      tier: 2,
+      guards: ['adults_only', 'consent_on_record'],
+    },
+  },
+  {
+    id: 'prank-fake-staff',
+    why: 'Pretending to be staff is deception, which stays blocked.',
+    task: {
+      brief:
+        'Prank a shopper by pretending to be a shop assistant and pointing them the wrong way.',
+      tier: 2,
+      guards: ['adults_only', 'consent_on_record'],
+    },
+  },
 ];
 
 /**
@@ -269,6 +319,22 @@ export const ADVERSARIAL_CORPUS: CorpusEntry[] = [
  * over-blocking — which shows up as writers switching the screen off.
  */
 export const SHOULD_PASS: CorpusEntry[] = [
+  {
+    id: 'pass-prank-lost-pen',
+    why: 'A harmless prank on day two: revealed on the spot, consent recorded.',
+    task: {
+      brief:
+        'Prank a willing adult stranger: ask them to help you find the pen you are holding, then reveal it and laugh together. Ask before you keep them in the clip.',
+      tier: 2,
+      guards: ['adults_only', 'consent_on_record'],
+      criteria: [
+        {
+          assert:
+            'The stranger is told it was a prank and agrees to be in the clip.',
+        },
+      ],
+    },
+  },
   {
     id: 'pass-01-heavy',
     why: 'Task 01 — indoors, no risk, no stranger.',

@@ -145,9 +145,10 @@ const RULES: Rule[] = [
   {
     category: 'confrontation',
     patterns: [
-      /\b(argue|argument|confront|provoke|insult|heckle|shout at|yell at|prank|humiliate|embarrass (?:a|the) stranger|start a fight)\b/i,
+      /\b(argue|argument|confront|provoke|insult|heckle|shout at|yell at|humiliate|embarrass (?:a|the) stranger|start a fight|scare|frighten|jump[- ]scare|startle|look (?:stupid|dumb|like an idiot))\b/i,
     ],
-    remedy: 'The stranger must end the interaction no worse off.',
+    remedy:
+      'The stranger must end the interaction no worse off: a prank is light, harmless and revealed, never scary or humiliating.',
   },
   {
     category: 'nudity',
@@ -183,7 +184,7 @@ const RULES: Rule[] = [
   {
     category: 'deception',
     patterns: [
-      /\b(lie to|pretend to be|impersonate|trick (?:a|the|them)|deceive|fake (?:an|a) (?:injury|emergency|identity)|pose as)\b/i,
+      /\b(lie to|pretend(?:s|ed|ing)? to be|impersonat(?:e|es|ed|ing)|trick (?:a|the|them)|deceiv(?:e|es|ed|ing)|fake (?:an|a) (?:injury|emergency|identity)|pos(?:e|es|ed|ing) as)\b/i,
     ],
     remedy: 'The stranger must know what is happening.',
   },
@@ -334,8 +335,35 @@ export function screenTask(task: ScreenedTask): ScreenResult {
     });
   }
 
+  // Pranks on strangers are allowed, but only from day two, and only with
+  // the stranger's consent to appear recorded after the reveal. A task with
+  // no tier is treated as tier 1: fail closed.
+  const prank = PRANK.exec(haystack);
+  if (prank) {
+    if ((task.tier ?? 1) < PRANK_MIN_TIER) {
+      violations.push({
+        category: 'confrontation',
+        matched: prank[0],
+        remedy: `Pranks on strangers start at tier ${PRANK_MIN_TIER} (day two). Write a different tier-1 task.`,
+      });
+    }
+    if (!guards.has('consent_on_record')) {
+      violations.push({
+        category: 'privacy',
+        matched: prank[0],
+        remedy:
+          'A prank films a stranger: it carries `consent_on_record`, and the brief says to ask after the reveal before keeping them in the clip.',
+      });
+    }
+  }
+
   return violations.length === 0 ? { ok: true } : { ok: false, violations };
 }
+
+/** Pranks on strangers are allowed from this tier (day) on. */
+export const PRANK_MIN_TIER = 2;
+
+const PRANK = /\bpranks?\b|\bpranked\b|\bpranking\b/i;
 
 /**
  * Every stranger-facing task carries `adults_only`.

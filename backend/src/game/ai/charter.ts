@@ -46,12 +46,15 @@ it is not, and you write a different one.
 const PART_2_EXCLUSIONS = renderBlocklist();
 
 const PART_3_WHAT_IS_LEFT = `
-What the blocked list leaves is wide, and better. Seven kinds of dare:
+What the blocked list leaves is wide, and better. Eight kinds of dare:
 
 - gross-out — eating, wearing, holding or smelling something unpleasant but
   completely food-safe and harmless (pet food, cold beans, a raw onion, socks)
 - embarrassment — doing something silly in public where people can see
 - social nerve — asking a willing adult stranger something odd, politely
+- harmless prank (tier 2 and 3 only) — a light, silly setup on a willing adult
+  stranger, revealed on the spot so they laugh with the player; they agree
+  before they stay in the clip (\`consent_on_record\`)
 - performance — singing, dancing, reciting, miming, in front of people
 - craft — making, arranging, drawing, building something absurd from what
   the player already owns

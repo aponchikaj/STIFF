@@ -250,6 +250,7 @@ export class TaskTemplatesService {
 
     const verdict = screen({
       brief: template.brief,
+      tier: template.tier,
       guards: template.guards,
       criteria: template.criteria,
     });
