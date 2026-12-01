@@ -1,0 +1,22 @@
+[
+  {"name": "tile_cobble / tile_asphalt / tile_tin_roof", "category": "world", "why": "16px ground and roof tiles for the home map and scene floors", "phase": 3},
+  {"name": "map_district_markers", "category": "world", "why": "Tappable district signs on the home map: Feed (old town), Board (Narikala), Shop (bazaar), Vote (bridge), Play (your door)", "phase": 2},
+  {"name": "bg_sulphur_baths", "category": "world", "why": "Abanotubani brick domes: the most recognisable old-town silhouette", "phase": 3},
+  {"name": "bg_train", "category": "world", "why": "A cable car or train crossing the map as ambient life", "phase": 3},
+  {"name": "char_* skins (4 bodies x palette swaps)", "category": "characters", "why": "Chosen at join, on the character-select screen", "phase": 3},
+  {"name": "char_*_walk", "category": "characters", "why": "Walk cycles, for when walking on the map arrives (postponed)", "phase": 5},
+  {"name": "crowd_watchers", "category": "characters", "why": "Silhouetted watchers around the spotlight (pin 05)", "phase": 3},
+  {"name": "opal_locked / opal_open / opal_closed", "category": "3d", "why": "The three opal states on /play: chained, bursting, sealed", "phase": 2},
+  {"name": "type_clock_digits", "category": "type", "why": "Chrome or segment digits for the bomb timer, tabular", "phase": 2},
+  {"name": "ui_live_dare_bar", "category": "ui", "why": "The bar shown on every screen while a dare runs", "phase": 2},
+  {"name": "ui_tabbar + tab icons", "category": "ui", "why": "Bottom tab bar frame and the 5 tab glyphs, sized for 44px targets", "phase": 2},
+  {"name": "ui_vote_buttons", "category": "ui", "why": "GENUINE / FAKE judge buttons", "phase": 2},
+  {"name": "ui_card_character_select", "category": "ui", "why": "Player / watcher cards for /join (pin 11)", "phase": 2},
+  {"name": "icons_redraw (44 + 6)", "category": "icons", "why": "Redraw today's phosphor icons on the 16px grid in the new palette, one-to-one", "phase": 3},
+  {"name": "screen_game_over", "category": "type", "why": "GAME OVER / CONTINUE? art for 404 and errors", "phase": 3},
+  {"name": "screen_thank_you", "category": "type", "why": "THANK YOU FOR PLAYING season-end card, dawn palette", "phase": 3},
+  {"name": "fx_level_up / fx_heart_gain", "category": "fx", "why": "Remaining one-shot effects", "phase": 3},
+  {"name": "fx_vhs_bleed", "category": "fx", "why": "Red VHS bleed for the clock under 10% (pin 07), steady, never a strobe", "phase": 2},
+  {"name": "wordmark_3d_turntable", "category": "3d", "why": "Chrome wordmark as a pre-rendered 3D turntable for the title", "phase": 3},
+  {"name": "sky_cartridge + crt_chrome palettes", "category": "palette", "why": "The other two directions as palette swaps, for the prototypes", "phase": 2}
+]

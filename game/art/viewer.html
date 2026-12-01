@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STIFF Asset Room</title>
+<style>
+@font-face { font-family: "Jersey"; src: url(data:font/woff2;base64,__FONT_JERSEY__) format("woff2"); font-display: swap; }
+:root {
+  --night0: #08001E; --night1: #160A33; --night2: #2E2850; --night3: #4A3B78;
+  --pink: #FF006C; --pink-soft: #F7AFF2; --ice: #6AA0D0; --ice-hi: #E4FDFF; --gold: #F0D03F; --lime: #C9F6AD;
+  --text: #E4FDFF; --muted: #A8B4E0; --line: #2E2850;
+  --gutter: 16px; --tap: 44px;
+  --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--night0); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: hidden; }
+img, canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+code { font: 14px ui-monospace, Menlo, monospace; color: var(--pink-soft); }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 calc(var(--gutter) + var(--safe-r)) 64px calc(var(--gutter) + var(--safe-l)); }
+header.top { position: sticky; top: 0; z-index: 5; background: var(--night0); border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; align-items: center; gap: 12px; padding-top: 10px; padding-bottom: 10px; }
+header.top h1 { margin: 0; font: 400 24px/1 "Jersey", system-ui; letter-spacing: .02em; color: var(--pink-soft); }
+header.top .built { margin-left: auto; font-size: 13px; line-height: 1.3; color: var(--muted); text-align: right; }
+h2 { font: 400 28px/1.1 "Jersey", system-ui; color: var(--ice-hi); margin: 40px 0 6px; letter-spacing: .02em; }
+h2 small { font: 14px system-ui; color: var(--muted); margin-left: 8px; letter-spacing: 0; }
+p.lede { margin: 0 0 16px; color: var(--muted); max-width: 62ch; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 16px 0 0; }
+.stat { background: var(--night1); border: 1px solid var(--line); padding: 10px 12px; }
+.stat b { display: block; font: 400 30px/1 "Jersey", system-ui; color: var(--gold); }
+.stat span { font-size: 13px; color: var(--muted); }
+.stage { display: grid; gap: 16px; margin-top: 16px; }
+.scene { background: #000; border: 1px solid var(--line); display: grid; place-items: center; padding: 8px 0; overflow: hidden; }
+.scene-meta { font-size: 15px; color: var(--muted); }
+.scene-meta b { color: var(--text); }
+.scene-meta ul { margin: 8px 0 0; padding-left: 18px; }
+.controls { position: sticky; top: 47px; z-index: 4; background: var(--night0); padding: 8px 0; border-bottom: 1px solid var(--line); margin-top: 24px; }
+.row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+.row::-webkit-scrollbar { display: none; }
+.row + .row { margin-top: 8px; }
+.chip { flex: 0 0 auto; min-height: var(--tap); padding: 0 14px; border: 1px solid var(--night3); background: var(--night1); color: var(--text); font: 600 14px system-ui; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--pink); border-color: var(--pink); color: #fff; }
+.chip:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.label { flex: 0 0 auto; align-self: center; font-size: 13px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; margin-top: 12px; }
+.card { background: var(--night1); border: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
+.card .view { display: grid; place-items: center; min-height: 140px; padding: 12px; overflow: auto; }
+.bg-night .view { background: var(--night0); }
+.bg-check .view { background: repeating-conic-gradient(#2a2440 0 25%, #1c1830 0 50%) 0 0 / 16px 16px; }
+.bg-light .view { background: #E8E4F4; }
+.card .info { padding: 10px 12px 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.card .name { font: 600 15px ui-monospace, Menlo, monospace; color: var(--ice-hi); word-break: break-all; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.tag { font-size: 12px; line-height: 1; padding: 5px 7px; border: 1px solid var(--night3); color: var(--muted); }
+.tag.test { border-color: var(--gold); color: var(--gold); }
+.tag.final { border-color: var(--lime); color: var(--lime); }
+.tag.d3 { border-color: var(--pink); color: var(--pink-soft); }
+.card .note { margin: 0; }
+.card .uses { color: var(--muted); margin: 4px 0 0; font-size: 13px; }
+.card details { margin-top: 8px; }
+.card summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; color: var(--ice); font-size: 14px; }
+.card .strip { overflow-x: auto; padding: 8px 0; }
+.palette { display: grid; gap: 10px; margin-top: 12px; }
+.ramp { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: center; }
+.ramp > span { font: 600 13px ui-monospace, Menlo, monospace; color: var(--muted); }
+.sw { display: flex; flex-wrap: wrap; gap: 4px; }
+.sw div { width: 56px; height: 56px; display: flex; align-items: flex-end; padding: 3px; font: 10px/1.2 ui-monospace, Menlo, monospace; border: 1px solid #ffffff14; }
+.planned { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.planned li { background: var(--night1); border: 1px dashed var(--night3); padding: 10px 12px; font-size: 14px; }
+.planned b { font: 600 14px ui-monospace, Menlo, monospace; color: var(--ice-hi); }
+.planned .ph { float: right; font-size: 12px; color: var(--gold); margin-left: 8px; }
+.planned p { margin: 4px 0 0; color: var(--muted); }
+code.cmd { display: block; background: var(--night1); border: 1px solid var(--line); padding: 12px; overflow-x: auto; color: var(--lime); }
+.empty { color: var(--muted); padding: 24px 0; }
+@media (min-width: 640px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 960px) { .stage { grid-template-columns: auto 1fr; align-items: start; } h2 { font-size: 34px; } }
+</style>
+</head>
+<body class="bg-night">
+<header class="top">
+  <div class="wrap">
+    <img id="mark" alt="STIFF">
+    <h1>Asset Room</h1>
+    <div class="built">built __BUILT__<br><span id="palname"></span></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="h-scene">
+    <h2 id="h-scene">Night Tbilisi <small>a live scene built from the layers below</small></h2>
+    <p class="lede">Everything here is drawn by code in <code>game/art/</code>. It uses only the 32 palette colours and scales by whole numbers, so it stays sharp on every phone. This page shows what's made, what moves, and what's still to come.</p>
+    <div class="stats" id="stats"></div>
+    <div class="stage">
+      <div class="scene"><canvas id="scene" role="img" aria-label="Animated night scene: sky, Narikala, the old town, the Bridge of Peace, a player under the spotlight and two watchers"></canvas></div>
+      <div class="scene-meta">
+        <b>What you're looking at</b>
+        <ul>
+          <li>The scene is 180 x 320 pixels (portrait), scaled up by the largest whole number that fits your screen.</li>
+          <li>Layers drift at different speeds (parallax). Windows, stars and the TV-tower beacons animate.</li>
+          <li>The player stands in the spotlight, with watchers on either side. The bottom panel is the HUD: hearts, coins and opal.</li>
+          <li>With reduced motion on, everything holds still.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="controls" role="toolbar" aria-label="Asset view controls">
+    <div class="row" id="filters"></div>
+    <div class="row" id="viewrow">
+      <span class="label">Zoom</span>
+    </div>
+  </div>
+
+  <section aria-labelledby="h-assets">
+    <h2 id="h-assets">Made <small id="count"></small></h2>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section aria-labelledby="h-pal">
+    <h2 id="h-pal">Palette <small>every pixel must be one of these</small></h2>
+    <div class="palette" id="palette"></div>
+  </section>
+
+  <section aria-labelledby="h-plan">
+    <h2 id="h-plan">Still to make <small id="pcount"></small></h2>
+    <ul class="planned" id="planned"></ul>
+  </section>
+
+  <section aria-labelledby="h-build">
+    <h2 id="h-build">Rebuild</h2>
+    <p class="lede">After changing anything in <code>game/art/</code>, run this. It fails if a single pixel is off the palette.</p>
+    <code class="cmd">cd game &amp;&amp; python3 art/build.py</code>
+  </section>
+</main>
+
+<script>
+const ASSETS = /*__ASSETS__*/[];
+const PALETTE = /*__PALETTE__*/{};
+const PLANNED = /*__PLANNED__*/[];
+
+// Small DOM helper: element, attributes, children (strings become text nodes).
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  return el;
+}
+
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+let paused = reduce.matches;
+let zoom = "auto";
+let filter = "all";
+const dpr = () => window.devicePixelRatio || 1;
+
+const byName = {};
+const loads = ASSETS.map(a => new Promise(res => {
+  const img = new Image();
+  img.onload = res;
+  img.src = "data:image/png;base64," + a.data;
+  a.img = img;
+  byName[a.name] = a;
+}));
+
+function frameAt(a, t) {
+  if (!a.fps || a.frames < 2 || paused) return 0;
+  const n = Math.floor(t * a.fps / 1000);
+  if (a.loop) return n % a.frames;
+  const cycle = a.frames + Math.ceil(a.fps * 1.2); // play once, hold, replay
+  return Math.min(n % cycle, a.frames - 1);
+}
+function draw(ctx, a, f, x, y) { ctx.drawImage(a.img, f * a.w, 0, a.w, a.h, x, y, a.w, a.h); }
+
+// ---------------------------------------------------------------- scene --
+const SW = 180, SH = 320;
+const scene = document.getElementById("scene");
+const sctx = scene.getContext("2d");
+function sizeScene() {
+  const box = scene.parentElement.getBoundingClientRect();
+  const maxW = Math.min(box.width - 2, 720) * dpr();
+  const maxH = window.innerHeight * 0.8 * dpr();
+  const s = Math.max(1, Math.floor(Math.min(maxW / SW, maxH / SH)));
+  scene.width = SW; scene.height = SH;
+  scene.style.width = (SW * s / dpr()) + "px";
+  scene.style.height = (SH * s / dpr()) + "px";
+}
+function layer(a, t, y, speed) {
+  if (!a) return;
+  const f = frameAt(a, t);
+  const off = paused ? 0 : Math.floor(t / 1000 * speed) % a.w;
+  draw(sctx, a, f, -off, y);
+  draw(sctx, a, f, a.w - off, y);
+}
+function nine(ctx, a, x, y, w, hh) {
+  const c = 8, s = a.w, mid = s - 2 * c;
+  const P = [
+    [0, 0, c, c, x, y, c, c], [c, 0, mid, c, x + c, y, w - 2 * c, c], [s - c, 0, c, c, x + w - c, y, c, c],
+    [0, c, c, mid, x, y + c, c, hh - 2 * c], [c, c, mid, mid, x + c, y + c, w - 2 * c, hh - 2 * c], [s - c, c, c, mid, x + w - c, y + c, c, hh - 2 * c],
+    [0, s - c, c, c, x, y + hh - c, c, c], [c, s - c, mid, c, x + c, y + hh - c, w - 2 * c, c], [s - c, s - c, c, c, x + w - c, y + hh - c, c, c],
+  ];
+  for (const p of P) ctx.drawImage(a.img, ...p);
+}
+function drawScene(t) {
+  sctx.imageSmoothingEnabled = false;
+  sctx.fillStyle = "#08001E"; sctx.fillRect(0, 0, SW, SH);
+  layer(byName.bg_sky, t, 0, 0.5);
+  layer(byName.bg_hills, t, 112, 1.2);
+  layer(byName.bg_houses, t, 168, 2.5);
+  layer(byName.bg_bridge, t, 252, 4);
+  const spot = byName.fx_spotlight;
+  if (spot) draw(sctx, spot, 0, 90 - spot.w / 2, 284 - spot.h);
+  const p = byName.char_player_idle, w = byName.char_watcher_idle;
+  if (w) { draw(sctx, w, frameAt(w, t + 300), 36, 259); draw(sctx, w, frameAt(w, t + 900), 128, 259); }
+  if (p) draw(sctx, p, frameAt(p, t), 82, 259);
+  if (byName.ui_panel) nine(sctx, byName.ui_panel, 4, 290, 172, 26);
+  const hf = byName.heart_full, he = byName.heart_empty, coin = byName.coin_spin, opal = byName.icon_opal;
+  if (hf) { draw(sctx, hf, 0, 10, 295); draw(sctx, hf, 0, 27, 295); }
+  if (he) draw(sctx, he, 0, 44, 295);
+  if (coin) draw(sctx, coin, frameAt(coin, t), 128, 295);
+  if (opal) draw(sctx, opal, 0, 150, 295);
+  const mark = byName.type_wordmark_chrome;
+  if (mark) draw(sctx, mark, frameAt(mark, t % 5000), Math.floor((SW - mark.w) / 2), 22);
+}
+
+// ---------------------------------------------------------------- cards --
+const grid = document.getElementById("grid");
+let cards = [];
+function scaleFor(a) {
+  if (zoom !== "auto") return +zoom;
+  const longest = Math.max(a.w, a.h);
+  return longest > 120 ? 2 : longest > 40 ? 3 : 6;
+}
+function card(a) {
+  const s = scaleFor(a);
+  const cv = h("canvas", { width: a.w, height: a.h, role: "img", "aria-label": a.name, style: { width: a.w * s / dpr() + "px", height: a.h * s / dpr() + "px" } });
+  const frames = `${a.frames} frame${a.frames > 1 ? "s" : ""}${a.fps ? " @ " + a.fps + " fps" : ""}${a.frames > 1 && !a.loop ? ", plays once" : ""}`;
+  const el = h("article", { class: "card" },
+    h("div", { class: "view" }, cv),
+    h("div", { class: "info" },
+      h("div", { class: "name" }, a.name),
+      h("div", { class: "facts" },
+        h("span", { class: "tag" }, a.category),
+        h("span", { class: "tag" }, `${a.w}x${a.h}`),
+        h("span", { class: "tag" }, frames),
+        h("span", { class: "tag" }, (a.bytes / 1024).toFixed(1) + " KB"),
+        h("span", { class: "tag " + a.status }, a.status),
+        a.threeD && h("span", { class: "tag d3" }, "3D, pre-rendered")),
+      a.note && h("p", { class: "note" }, a.note),
+      a.uses && h("p", { class: "uses" }, "Used on: " + a.uses),
+      a.frames > 1 && h("details", {},
+        h("summary", {}, `All ${a.frames} frames`),
+        h("div", { class: "strip" }, h("img", { src: "data:image/png;base64," + a.data, width: a.w * a.frames * 2, height: a.h * 2, alt: a.name + " frame strip" }))),
+      h("p", { class: "uses" }, h("code", {}, "public/game-assets/" + a.file))));
+  cards.push({ a, ctx: cv.getContext("2d") });
+  return el;
+}
+function renderCards() {
+  cards = [];
+  const list = ASSETS.filter(a => filter === "all" || a.category === filter);
+  document.getElementById("count").textContent = `${list.length} shown of ${ASSETS.length}`;
+  grid.replaceChildren(...(list.length ? list.map(card) : [h("p", { class: "empty" }, "Nothing in this category yet. See Still to make below.")]));
+  kick();
+}
+
+let running = false;
+function tick(t) {
+  drawScene(t);
+  for (const { a, ctx } of cards) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, a.w, a.h);
+    draw(ctx, a, frameAt(a, t), 0, 0);
+  }
+  if (!paused) requestAnimationFrame(tick); else running = false;
+}
+function kick() { if (!running) { running = true; requestAnimationFrame(tick); } else if (paused) requestAnimationFrame(tick); }
+
+// ------------------------------------------------------------- controls --
+function chipRow(row, items, current, on) {
+  const chips = items.map(([value, label]) => h("button", {
+    class: "chip", "aria-pressed": String(value === current),
+    onclick: () => { chips.forEach(c => c.setAttribute("aria-pressed", String(c === chipFor(value)))); on(value); },
+  }, label));
+  const chipFor = v => chips[items.findIndex(i => i[0] === v)];
+  row.append(...chips);
+}
+function buildControls() {
+  const cats = ["all", ...new Set(ASSETS.map(a => a.category))];
+  const frow = document.getElementById("filters");
+  frow.append(h("span", { class: "label" }, "Show"));
+  chipRow(frow, cats.map(c => [c, `${c === "all" ? "All" : c === "3d" ? "3D" : c[0].toUpperCase() + c.slice(1)} ${c === "all" ? ASSETS.length : ASSETS.filter(a => a.category === c).length}`]), filter, v => { filter = v; renderCards(); });
+  const vrow = document.getElementById("viewrow");
+  chipRow(vrow, [["auto", "Auto"], ["1", "1x"], ["2", "2x"], ["4", "4x"], ["8", "8x"]], zoom, v => { zoom = v; renderCards(); });
+  vrow.append(h("span", { class: "label", style: { marginLeft: "8px" } }, "Backdrop"));
+  chipRow(vrow, [["night", "Night"], ["check", "Checker"], ["light", "Light"]], "night", v => { document.body.className = "bg-" + v; });
+  const pause = h("button", { class: "chip", "aria-pressed": String(paused), onclick: () => { paused = !paused; sync(); kick(); } }, paused ? "Play" : "Pause");
+  const sync = () => { pause.setAttribute("aria-pressed", String(paused)); pause.textContent = paused ? "Play" : "Pause"; };
+  vrow.append(pause);
+  reduce.addEventListener?.("change", e => { paused = e.matches; sync(); kick(); });
+}
+
+function buildStatic() {
+  const frames = ASSETS.reduce((s, a) => s + a.frames, 0);
+  const kb = ASSETS.reduce((s, a) => s + a.bytes, 0) / 1024;
+  document.getElementById("stats").replaceChildren(...[
+    [ASSETS.length, "assets made"], [frames, "frames drawn"], [kb.toFixed(0) + " KB", "total size"], [PLANNED.length, "still to make"],
+  ].map(([b, s]) => h("div", { class: "stat" }, h("b", {}, b), h("span", {}, s))));
+  document.getElementById("palname").textContent = `palette ${PALETTE.name}, ${Object.keys(PALETTE.colors).length} colours`;
+  const used = new Set(Object.values(PALETTE.ramps).flat());
+  const ramps = { ...PALETTE.ramps, other: Object.keys(PALETTE.colors).filter(k => !used.has(k)) };
+  document.getElementById("palette").replaceChildren(...Object.entries(ramps).map(([r, keys]) => h("div", { class: "ramp" },
+    h("span", {}, r),
+    h("div", { class: "sw" }, keys.map(k => {
+      const hex = PALETTE.colors[k];
+      const lum = parseInt(hex.slice(1, 3), 16) * .3 + parseInt(hex.slice(3, 5), 16) * .59 + parseInt(hex.slice(5, 7), 16) * .11;
+      return h("div", { title: `${k} ${hex}`, style: { background: hex, color: lum > 140 ? "#08001E" : "#fff" } }, k, h("br"), hex);
+    })))));
+  document.getElementById("pcount").textContent = `${PLANNED.length} items`;
+  document.getElementById("planned").replaceChildren(...PLANNED.map(p => h("li", {},
+    h("span", { class: "ph" }, "phase " + p.phase), h("b", {}, p.name), h("p", {}, p.why))));
+  const mark = byName.type_wordmark_small;
+  if (mark) { const m = document.getElementById("mark"); m.src = "data:image/png;base64," + mark.data; m.width = mark.w * 2; m.height = mark.h * 2; }
+}
+
+Promise.all(loads).then(() => { buildStatic(); buildControls(); sizeScene(); renderCards(); });
+addEventListener("resize", () => { sizeScene(); kick(); });
+</script>
+</body>
+</html>

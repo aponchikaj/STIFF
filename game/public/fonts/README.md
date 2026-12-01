@@ -44,3 +44,31 @@ It is self-hosted rather than loaded through `next/font` only because
 Sentences use the system copy via the `--font-body` stack. Not bundled: it
 ships with macOS and iOS, and on Android/Windows the stack falls through to
 Arial, which is the closest metric match. No file to add.
+
+## Redesign candidates (added 2026-12-01)
+
+Downloaded from Google Fonts for the 2D pixel redesign, as self-hosted
+`woff2` with the `latin` and `latin-ext` subsets only. Each family is in its
+own folder (`<slug>/<slug>-latin.woff2`, `<slug>-latin-ext.woff2`). Nothing
+loads them yet; the prototypes pick from them, and the folders the chosen
+direction doesn't use get deleted. A specimen with the game's own copy is
+`design/fonts-specimen.png`.
+
+The site is English only, so no Georgian subsets are kept.
+
+| Folder | Face | Role it could play |
+|---|---|---|
+| `jersey-10`, `jersey-15`, `jersey-20` | Jersey | Bold arcade display and HUD; the most readable heavy pixel face here |
+| `pixelify-sans` | Pixelify Sans (variable 400-700) | Mixed-case labels and short sentences |
+| `press-start-2p` | Press Start 2P | Classic 8-bit titles. Wide, so use only for short words |
+| `vt323` | VT323 | Terminal and CRT voice ("SHALL WE PLAY A GAME?") |
+| `sixtyfour`, `workbench` | Sixtyfour, Workbench | Scanline and CRT display faces for hero words |
+| `jacquard-12`, `jacquard-24`, `jacquarda-bastarda-9` | Jacquard | Pixel blackletter, the pixel answer to the board's chrome blackletter |
+| `tiny5`, `micro-5`, `bytesized` | Tiny5, Micro 5, Bytesized | Very small pixel sizes; HUD micro-labels only |
+| `handjet`, `doto` | Handjet, Doto | Condensed and dot-matrix numerals, candidates for the clock |
+| `google-sans` | Google Sans (variable) | Non-pixel body text for long sentences, forms and legal copy |
+
+All except Google Sans are SIL Open Font License 1.1 (Google Fonts'
+listing). Confirm Google Sans's licence on its Google Fonts page before
+shipping it, and copy each chosen family's `OFL.txt` next to its files when
+the shortlist is final.

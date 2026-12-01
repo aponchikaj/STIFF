@@ -1,0 +1,53 @@
+{
+  "name": "neon-night-32",
+  "note": "The one master palette. Every sprite is checked against it by validate(). Ramps run dark to light. Meanings: pink = action/brand, ice = information, red = hearts/danger only, gold = coins only, lime = approved, opal = cyan + ice.",
+  "colors": {
+    "night0": "#08001E",
+    "night1": "#160A33",
+    "night2": "#2E2850",
+    "night3": "#4A3B78",
+    "night4": "#6F5FA6",
+
+    "pink0": "#3D0624",
+    "pink1": "#7A0F45",
+    "pink2": "#C40F5E",
+    "pink3": "#FF006C",
+    "pink4": "#FF5FA2",
+    "pink5": "#F7AFF2",
+
+    "ice0": "#0B1838",
+    "ice1": "#1E3F73",
+    "ice2": "#3C6FB0",
+    "ice3": "#6AA0D0",
+    "ice4": "#A8D4F2",
+    "ice5": "#E4FDFF",
+    "cyan": "#43DFFF",
+
+    "red0": "#4C0E1A",
+    "red1": "#9E1030",
+    "red2": "#F5134A",
+    "red3": "#FF7A8F",
+
+    "gold0": "#6B4A0B",
+    "gold1": "#F0D03F",
+    "gold2": "#FFF3A3",
+
+    "lime0": "#2F6B2A",
+    "lime1": "#7BD66B",
+    "lime2": "#C9F6AD",
+
+    "white": "#FFFFFF",
+    "skin0": "#7A4B33",
+    "skin1": "#C98B62",
+    "skin2": "#F2C7A5"
+  },
+  "ramps": {
+    "night": ["night0", "night1", "night2", "night3", "night4"],
+    "pink": ["pink0", "pink1", "pink2", "pink3", "pink4", "pink5"],
+    "ice": ["ice0", "ice1", "ice2", "ice3", "ice4", "ice5"],
+    "opal": ["ice1", "ice2", "cyan", "ice4", "ice5", "white"],
+    "red": ["red0", "red1", "red2", "red3"],
+    "gold": ["gold0", "gold1", "gold2"],
+    "lime": ["lime0", "lime1", "lime2"]
+  }
+}
